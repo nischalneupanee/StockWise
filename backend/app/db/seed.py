@@ -40,9 +40,7 @@ async def seed_development_data(session: AsyncSession) -> None:
     """Idempotently seed roles, a development business, settings, and an admin user."""
     settings = get_settings()
     if settings.APP_ENV != "development":
-        raise RuntimeError(
-            f"Development seeding is forbidden in APP_ENV='{settings.APP_ENV}'."
-        )
+        raise RuntimeError(f"Development seeding is forbidden in APP_ENV='{settings.APP_ENV}'.")
     if not settings.DEV_SEED_ADMIN_PASSWORD or settings.DEV_SEED_ADMIN_PASSWORD.startswith(
         "REPLACE_WITH_"
     ):
@@ -99,9 +97,8 @@ async def main() -> None:
     configure_logging(settings.LOG_LEVEL)
     session_factory = get_session_factory()
     try:
-        async with session_factory() as session:
-            async with session.begin():
-                await seed_development_data(session)
+        async with session_factory() as session, session.begin():
+            await seed_development_data(session)
         logger.info("Development database seeding completed successfully.")
     finally:
         await close_db()
