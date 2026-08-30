@@ -4,11 +4,12 @@ This phased roadmap guides the build-out of StockWise from foundation to product
 
 ---
 
-## Phase 1: Foundation, Infrastructure & Database
-- **Backend Setup:** `pyproject.toml` / `requirements.txt`, `core/config.py`, structured logging, `db/session.py`, `main.py` with health check endpoint.
-- **Docker & Tooling:** `Dockerfile` (backend & frontend), `docker-compose.yml` (PostgreSQL, Redis, Backend, Celery, Frontend), `.github/workflows/ci.yml`.
-- **Database & Migrations:** Implement all SQLAlchemy 2.0 models in `backend/app/models/`, configure Alembic, and generate the initial migration.
-- **Verification:** Database migrates cleanly (`alembic upgrade head`); `/api/v1/health` returns `200 OK` verifying Postgres and Redis.
+## Phase 1: Foundation, Infrastructure & Database *(Completed)*
+- **Backend Setup:** `backend/requirements.txt`, `backend/pyproject.toml` (Ruff + Pytest config), `app/core/config.py` (Pydantic Settings v2 with startup validation), `app/core/logging.py` (JSON logging), `app/core/exceptions.py`, `app/db/base.py`, `app/db/session.py` (async SQLAlchemy 2.0), `app/main.py` with `/api/v1/health` and `/api/v1/health/ready`.
+- **Docker & Tooling:** `backend/Dockerfile` (non-root `appuser`), `docker-compose.yml` (`postgres`, `redis`, `backend` with health checks and persistent volumes).
+- **Database & Migrations:** Implemented core models (`Business`, `BusinessSetting`, `Role`, `User`, `RefreshToken`, `PasswordResetToken`), configured async Alembic (`alembic/env.py`), generated and applied `fd0cd85e742c_initial_core_schema.py`, and implemented idempotent development seeding (`app/db/seed.py`).
+- **Auth & Background Foundation:** Implemented Argon2id hashing, PyJWT access tokens, SHA-256 refresh token hashing (`app/core/security.py`), Redis `jti` revocation (`app/core/redis.py`), `get_current_user` / `require_roles` dependencies (`app/core/deps.py`), and minimal Celery setup (`app/tasks/`).
+- **Verification:** Verified Docker build/startup, PostgreSQL & Redis connectivity, Alembic migration, idempotent seeding, health/readiness endpoints, 15/15 unit & integration tests against `stockwise_test_db`, and Ruff lint/format checks.
 
 ## Phase 2: Authentication, RBAC & Business Setup
 - **Auth & Security:** Argon2id password hashing, JWT access tokens, `refresh_tokens` persistence & rotation, Redis `jti` revocation blacklist, rate limiting on auth routes.

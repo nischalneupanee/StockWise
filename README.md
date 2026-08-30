@@ -4,9 +4,73 @@ StockWise is a full-stack Inventory and Sales Management Web Application designe
 
 ## Technology Stack
 
-- **Backend:** Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0, PostgreSQL, Alembic, Argon2, JWT, Redis, Celery, Pytest, HTTPX
+- **Backend:** Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), PostgreSQL 16, Alembic, Argon2id, PyJWT, Redis, Celery, Pytest, HTTPX, Ruff
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query, Axios, React Hook Form, Zod, Recharts, Lucide Icons
 - **Infrastructure:** Docker, Docker Compose, GitHub Actions
+
+## Project Status
+
+- **Phase 1 (Backend Foundation, Infrastructure & Database):** Completed.
+- **Next Phase:** Phase 2 — Authentication, RBAC & Business Setup endpoints.
+
+## Local Development Setup (Docker)
+
+### 1. Environment Configuration
+Copy the example environment file and replace all placeholder secrets/passwords:
+```bash
+cp .env.example .env
+```
+Key variables in `.env`:
+- `JWT_SECRET_KEY`: Random secret key (minimum 32 characters in production).
+- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`: PostgreSQL credentials and host port.
+- `DATABASE_URL` / `TEST_DATABASE_URL`: Async SQLAlchemy URLs (`postgresql+asyncpg://...`).
+- `REDIS_ENABLED`, `REDIS_PORT`, `REDIS_URL`: Redis connectivity for token revocation and future caching.
+- `CELERY_ENABLED`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`: Optional background worker configuration.
+- `DEV_SEED_*`: Development-only initial business and admin credentials (ignored/forbidden outside `APP_ENV=development`).
+
+### 2. Build & Start Services
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f backend
+```
+Stop services:
+```bash
+docker compose down
+```
+
+### 3. Database Migrations (Alembic)
+Apply migrations to a fresh database:
+```bash
+docker compose exec backend alembic upgrade head
+```
+Create a new migration after model changes:
+```bash
+docker compose exec backend alembic revision --autogenerate -m "describe change"
+```
+
+### 4. Development Database Seeding
+Seeds default roles (`admin`, `manager`, `staff`), a development business, default settings (`NPR`, `Asia/Kathmandu`), and an initial admin user (safe to re-run, forbidden when `APP_ENV != development`):
+```bash
+docker compose exec backend python -m app.db.seed
+```
+
+### 5. Health & Readiness Checks
+- Liveness: `GET /api/v1/health`
+- Readiness (verifies PostgreSQL + Redis): `GET /api/v1/health/ready`
+- Interactive OpenAPI docs: `/api/v1/docs`
+
+### 6. Running Tests & Linting
+Ensure the isolated test database exists once:
+```bash
+docker compose exec postgres psql -U stockwise_user -d stockwise_db -c "CREATE DATABASE stockwise_test_db;"
+```
+Run the test suite and Ruff checks:
+```bash
+docker compose exec backend pytest -v
+docker compose exec backend ruff check app tests
+docker compose exec backend ruff format --check app tests
+```
 
 ## Documentation
 
@@ -22,7 +86,3 @@ All architecture, database, API, security, and implementation planning documents
 - [Frontend Design](docs/frontend-design.md)
 - [Implementation Plan](docs/implementation-plan.md)
 - [Testing Strategy](docs/testing-strategy.md)
-
-## Status
-
-Currently in the **Architecture & Planning Phase**. Implementation will proceed following the staged roadmap in [docs/implementation-plan.md](docs/implementation-plan.md).
