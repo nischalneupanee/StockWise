@@ -3,7 +3,17 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -17,6 +27,9 @@ class Business(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """Registered business profile (single-business deployment)."""
 
     __tablename__ = "businesses"
+    __table_args__ = (
+        CheckConstraint("singleton_guard = true", name="singleton_guard_true"),
+    )
 
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -24,6 +37,12 @@ class Business(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     logo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     tax_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="true", default=True
+    )
+    singleton_guard: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="true", default=True, unique=True
+    )
 
     settings: Mapped["BusinessSetting"] = relationship(
         back_populates="business",

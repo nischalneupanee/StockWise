@@ -10,6 +10,7 @@ from app.core.logging import configure_logging
 from app.core.security import hash_password
 from app.db.session import close_db, get_session_factory
 from app.models.business import Business, BusinessSetting
+from app.models.customer import Customer
 from app.models.user import Role, User
 
 logger = logging.getLogger(__name__)
@@ -86,10 +87,26 @@ async def seed_development_data(session: AsyncSession) -> None:
             email=admin_email,
             password_hash=hash_password(settings.DEV_SEED_ADMIN_PASSWORD),
             is_active=True,
+            is_initial_admin=True,
         )
         session.add(admin_user)
         await session.flush()
         logger.info("Created development admin user '%s'", admin_email)
+
+    walk_in_result = await session.execute(
+        select(Customer).where(Customer.business_id == business.id, Customer.is_walk_in.is_(True))
+    )
+    if walk_in_result.scalar_one_or_none() is None:
+        session.add(
+            Customer(
+                business_id=business.id,
+                name="Walk-in Customer",
+                is_walk_in=True,
+                status="active",
+            )
+        )
+        await session.flush()
+        logger.info("Created default Walk-in Customer for '%s'", business.name)
 
 
 async def main() -> None:
