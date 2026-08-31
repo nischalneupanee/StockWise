@@ -43,11 +43,7 @@ async def get_current_user(
             code="INVALID_TOKEN",
         ) from exc
 
-    stmt = (
-        select(User)
-        .options(selectinload(User.role))
-        .where(User.id == user_id)
-    )
+    stmt = select(User).options(selectinload(User.role)).where(User.id == user_id)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 

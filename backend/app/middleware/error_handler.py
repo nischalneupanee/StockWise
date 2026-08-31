@@ -30,9 +30,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     """Register centralized exception handlers returning structured error JSON."""
 
     @app.exception_handler(StockWiseError)
-    async def stockwise_error_handler(
-        request: Request, exc: StockWiseError
-    ) -> JSONResponse:
+    async def stockwise_error_handler(request: Request, exc: StockWiseError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
             content={
@@ -60,9 +58,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def unhandled_exception_handler(
-        request: Request, exc: Exception
-    ) -> JSONResponse:
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

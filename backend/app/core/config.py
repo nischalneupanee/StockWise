@@ -96,13 +96,9 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_security_settings(self) -> "Settings":
         if self.JWT_SECRET_KEY in _PLACEHOLDER_SECRETS:
-            raise ValueError(
-                "JWT_SECRET_KEY must be set to a secure non-placeholder value."
-            )
+            raise ValueError("JWT_SECRET_KEY must be set to a secure non-placeholder value.")
         if self.APP_ENV == "production" and len(self.JWT_SECRET_KEY) < 32:
-            raise ValueError(
-                "JWT_SECRET_KEY must be at least 32 characters in production."
-            )
+            raise ValueError("JWT_SECRET_KEY must be at least 32 characters in production.")
         if self.APP_ENV == "production" and self.APP_DEBUG:
             raise ValueError("APP_DEBUG must be false in production.")
         return self
