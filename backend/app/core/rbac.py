@@ -1,0 +1,80 @@
+from enum import StrEnum
+
+
+class RoleName(StrEnum):
+    """Canonical system role names persisted in the roles table."""
+
+    ADMIN = "admin"
+    MANAGER = "manager"
+    STAFF = "staff"
+
+
+class Permission(StrEnum):
+    """Granular backend permissions mapped to roles."""
+
+    EMPLOYEES_MANAGE = "employees:manage"
+    SETTINGS_READ = "settings:read"
+    SETTINGS_WRITE = "settings:write"
+    AUDIT_LOGS_READ = "audit_logs:read"
+    PRODUCTS_READ = "products:read"
+    PRODUCTS_WRITE = "products:write"
+    INVENTORY_READ = "inventory:read"
+    INVENTORY_ADJUST = "inventory:adjust"
+    SUPPLIERS_MANAGE = "suppliers:manage"
+    PURCHASES_MANAGE = "purchases:manage"
+    CUSTOMERS_READ = "customers:read"
+    CUSTOMERS_CREATE = "customers:create"
+    CUSTOMERS_WRITE = "customers:write"
+    SALES_CREATE = "sales:create"
+    SALES_CANCEL_RETURN = "sales:cancel_return"
+    REPORTS_OPERATIONAL = "reports:operational"
+    REPORTS_FINANCIAL = "reports:financial"
+
+
+ROLE_DESCRIPTIONS: dict[RoleName, str] = {
+    RoleName.ADMIN: "Business owner or system administrator with full access.",
+    RoleName.MANAGER: "Operations manager for inventory, purchasing, sales, and reports.",
+    RoleName.STAFF: "Frontline associate for sales and basic customer operations.",
+}
+
+
+ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
+    RoleName.ADMIN: frozenset(Permission),
+    RoleName.MANAGER: frozenset(
+        {
+            Permission.SETTINGS_READ,
+            Permission.PRODUCTS_READ,
+            Permission.PRODUCTS_WRITE,
+            Permission.INVENTORY_READ,
+            Permission.INVENTORY_ADJUST,
+            Permission.SUPPLIERS_MANAGE,
+            Permission.PURCHASES_MANAGE,
+            Permission.CUSTOMERS_READ,
+            Permission.CUSTOMERS_CREATE,
+            Permission.CUSTOMERS_WRITE,
+            Permission.SALES_CREATE,
+            Permission.SALES_CANCEL_RETURN,
+            Permission.REPORTS_OPERATIONAL,
+            Permission.REPORTS_FINANCIAL,
+        }
+    ),
+    RoleName.STAFF: frozenset(
+        {
+            Permission.SETTINGS_READ,
+            Permission.PRODUCTS_READ,
+            Permission.INVENTORY_READ,
+            Permission.CUSTOMERS_READ,
+            Permission.CUSTOMERS_CREATE,
+            Permission.SALES_CREATE,
+        }
+    ),
+}
+
+
+def has_permission(role_name: str, permission: Permission) -> bool:
+    """Return True if the given role grants the requested permission."""
+    try:
+        role_enum = RoleName(role_name)
+    except ValueError:
+        return False
+    return permission in ROLE_PERMISSIONS.get(role_enum, frozenset())

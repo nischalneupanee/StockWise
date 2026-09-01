@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import AuthenticationError, AuthorizationError
+from app.core.rbac import Permission, RoleName, has_permission
 from app.core.redis import is_access_token_revoked
 from app.core.security import decode_access_token
 from app.db.session import get_db
@@ -43,7 +44,11 @@ async def get_current_user(
             code="INVALID_TOKEN",
         ) from exc
 
-    stmt = select(User).options(selectinload(User.role)).where(User.id == user_id)
+    stmt = (
+        select(User)
+        .options(selectinload(User.role), selectinload(User.business))
+        .where(User.id == user_id)
+    )
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
@@ -52,15 +57,21 @@ async def get_current_user(
             message="User account is inactive or does not exist.",
             code="INACTIVE_OR_MISSING_USER",
         )
+    if user.business is None or not user.business.is_active:
+        raise AuthenticationError(
+            message="Business account is inactive.",
+            code="INACTIVE_BUSINESS",
+        )
     return user
 
 
-def require_roles(*allowed_roles: str) -> Callable[[User], User]:
+def require_roles(*allowed_roles: RoleName | str) -> Callable[[User], User]:
     """FastAPI dependency factory enforcing RBAC role membership."""
+    normalized = {str(r) for r in allowed_roles}
 
     async def _role_checker(current_user: User = Depends(get_current_user)) -> User:
         role_name = current_user.role.name if current_user.role else ""
-        if role_name not in allowed_roles:
+        if role_name not in normalized:
             raise AuthorizationError(
                 message="You do not have permission to perform this action.",
                 code="INSUFFICIENT_PERMISSIONS",
@@ -68,3 +79,20 @@ def require_roles(*allowed_roles: str) -> Callable[[User], User]:
         return current_user
 
     return _role_checker
+
+
+def require_permission(permission: Permission) -> Callable[[User], User]:
+    """FastAPI dependency factory enforcing granular permission checks."""
+
+    async def _permission_checker(
+        current_user: User = Depends(get_current_user),
+    ) -> User:
+        role_name = current_user.role.name if current_user.role else ""
+        if not has_permission(role_name, permission):
+            raise AuthorizationError(
+                message="You do not have permission to perform this action.",
+                code="INSUFFICIENT_PERMISSIONS",
+            )
+        return current_user
+
+    return _permission_checker
