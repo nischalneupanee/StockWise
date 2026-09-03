@@ -86,11 +86,7 @@ async def list_employees(
     if role is not None:
         filters.append(Role.name == str(role))
 
-    count_stmt = (
-        select(func.count(User.id))
-        .join(Role, User.role_id == Role.id)
-        .where(*filters)
-    )
+    count_stmt = select(func.count(User.id)).join(Role, User.role_id == Role.id).where(*filters)
     total = int((await db.execute(count_stmt)).scalar_one())
 
     stmt = (
@@ -114,9 +110,7 @@ async def list_employees(
     )
 
 
-async def get_employee(
-    db: AsyncSession, business_id: uuid.UUID, employee_id: uuid.UUID
-) -> User:
+async def get_employee(db: AsyncSession, business_id: uuid.UUID, employee_id: uuid.UUID) -> User:
     stmt = (
         select(User)
         .options(selectinload(User.role))
@@ -201,9 +195,7 @@ async def update_employee(
                 code="INITIAL_ADMIN_PROTECTED",
             )
         if old_role == str(RoleName.ADMIN) and str(payload.role) != str(RoleName.ADMIN):
-            other_admins = await _count_other_active_admins(
-                db, actor.business_id, employee.id
-            )
+            other_admins = await _count_other_active_admins(db, actor.business_id, employee.id)
             if other_admins == 0:
                 raise ConflictError(
                     message="Cannot demote the last active administrator.",
@@ -263,9 +255,7 @@ async def update_employee_status(
                 code="INITIAL_ADMIN_PROTECTED",
             )
         if employee.role.name == str(RoleName.ADMIN):
-            other_admins = await _count_other_active_admins(
-                db, actor.business_id, employee.id
-            )
+            other_admins = await _count_other_active_admins(db, actor.business_id, employee.id)
             if other_admins == 0:
                 raise ConflictError(
                     message="Cannot deactivate the last active administrator.",

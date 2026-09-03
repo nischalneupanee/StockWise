@@ -11,8 +11,8 @@ from app.schemas.settings import BusinessSettingsResponse, BusinessSettingsUpdat
 from app.services.audit_service import record_audit_event
 
 
-def _to_settings_response(business: Business) -> BusinessSettingsResponse:
-    s = business.settings
+def _to_settings_response(business: Business, s=None) -> BusinessSettingsResponse:
+    s = s or business.settings
     return BusinessSettingsResponse(
         business_id=business.id,
         business_name=business.name,
@@ -37,9 +37,7 @@ async def get_business_settings(
     db: AsyncSession, business_id: uuid.UUID
 ) -> BusinessSettingsResponse:
     stmt = (
-        select(Business)
-        .options(selectinload(Business.settings))
-        .where(Business.id == business_id)
+        select(Business).options(selectinload(Business.settings)).where(Business.id == business_id)
     )
     business = (await db.execute(stmt)).scalar_one_or_none()
     if business is None or business.settings is None:
@@ -116,4 +114,4 @@ async def update_business_settings(
     await db.commit()
     await db.refresh(business)
     await db.refresh(settings_row)
-    return _to_settings_response(business)
+    return _to_settings_response(business, settings_row)

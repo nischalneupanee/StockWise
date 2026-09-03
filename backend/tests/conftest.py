@@ -1,3 +1,4 @@
+import asyncio
 import os
 from collections.abc import AsyncGenerator
 
@@ -29,15 +30,11 @@ async def test_engine() -> AsyncGenerator[AsyncEngine, None]:
     """Create an async engine for the isolated test database and apply Alembic migrations."""
     test_db_url = _get_test_database_url()
 
-    # Point Alembic to the isolated test database for migration verification
     prev_db_url = os.environ.get("DATABASE_URL")
     os.environ["DATABASE_URL"] = test_db_url
     get_settings.cache_clear()
 
     alembic_cfg = Config("alembic.ini")
-    # Run Alembic upgrade synchronously via a subprocess-safe or thread-safe call
-    import asyncio
-
     await asyncio.to_thread(command.upgrade, alembic_cfg, "head")
 
     engine = create_async_engine(test_db_url, echo=False, pool_pre_ping=True)
@@ -54,7 +51,7 @@ async def test_engine() -> AsyncGenerator[AsyncEngine, None]:
 
 @pytest_asyncio.fixture
 async def db_session(test_engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
-    """Provide a per-test AsyncSession wrapped in a rolled-back transaction."""
+    """Provide a per-test AsyncSession wrapped in a rolled-back savepoint transaction."""
     async with test_engine.connect() as connection:
         transaction = await connection.begin()
         session_factory = async_sessionmaker(
@@ -62,6 +59,7 @@ async def db_session(test_engine: AsyncEngine) -> AsyncGenerator[AsyncSession, N
             class_=AsyncSession,
             expire_on_commit=False,
             autoflush=False,
+            join_transaction_mode="create_savepoint",
         )
         async with session_factory() as session:
             yield session

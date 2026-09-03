@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,14 +60,23 @@ async def test_business_setting_check_constraints(db_session: AsyncSession) -> N
             await db_session.flush()
 
 
+async def _get_or_create_role(db_session: AsyncSession, name: str) -> Role:
+    role = (await db_session.execute(select(Role).where(Role.name == name))).scalar_one_or_none()
+    if role is None:
+        role = Role(name=name)
+        db_session.add(role)
+        await db_session.flush()
+    return role
+
+
 @pytest.mark.asyncio
 async def test_get_current_user_and_revocation_and_rbac(
     db_session: AsyncSession,
 ) -> None:
     business = Business(name="Auth Dep Store")
-    staff_role = Role(name="staff")
-    db_session.add_all([business, staff_role])
+    db_session.add(business)
     await db_session.flush()
+    staff_role = await _get_or_create_role(db_session, "staff")
 
     user = User(
         business_id=business.id,
@@ -110,9 +120,9 @@ async def test_inactive_user_rejected_by_get_current_user(
     db_session: AsyncSession,
 ) -> None:
     business = Business(name="Inactive Store")
-    role = Role(name="manager")
-    db_session.add_all([business, role])
+    db_session.add(business)
     await db_session.flush()
+    role = await _get_or_create_role(db_session, "manager")
 
     user = User(
         business_id=business.id,

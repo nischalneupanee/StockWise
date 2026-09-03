@@ -276,11 +276,7 @@ async def refresh_user_session(
         )
 
     token_digest = hash_token(raw_refresh_token)
-    stmt = (
-        select(RefreshToken)
-        .where(RefreshToken.token_hash == token_digest)
-        .with_for_update()
-    )
+    stmt = select(RefreshToken).where(RefreshToken.token_hash == token_digest).with_for_update()
     result = await db.execute(stmt)
     token_record = result.scalar_one_or_none()
 
@@ -335,12 +331,7 @@ async def refresh_user_session(
     user_result = await db.execute(user_stmt)
     user = user_result.scalar_one_or_none()
 
-    if (
-        user is None
-        or not user.is_active
-        or user.business is None
-        or not user.business.is_active
-    ):
+    if user is None or not user.is_active or user.business is None or not user.business.is_active:
         token_record.revoked_at = now
         await db.commit()
         raise AuthenticationError(
@@ -394,9 +385,7 @@ async def logout_user(
 
     if raw_refresh_token:
         digest = hash_token(raw_refresh_token)
-        result = await db.execute(
-            select(RefreshToken).where(RefreshToken.token_hash == digest)
-        )
+        result = await db.execute(select(RefreshToken).where(RefreshToken.token_hash == digest))
         token_record = result.scalar_one_or_none()
         if token_record is not None:
             actor_id = token_record.user_id
@@ -537,7 +526,10 @@ async def request_password_reset(
             dev_token = raw_reset_token
 
     return ForgotPasswordResponse(
-        message="If an active account exists for that email, password reset instructions have been issued.",
+        message=(
+            "If an active account exists for that email, "
+            "password reset instructions have been issued."
+        ),
         dev_reset_token=dev_token,
     )
 
@@ -560,11 +552,7 @@ async def complete_password_reset(
     reset_record = result.scalar_one_or_none()
 
     now = datetime.now(UTC)
-    if (
-        reset_record is None
-        or reset_record.used_at is not None
-        or reset_record.expires_at <= now
-    ):
+    if reset_record is None or reset_record.used_at is not None or reset_record.expires_at <= now:
         raise AuthenticationError(
             message="Password reset token is invalid or has expired.",
             code="INVALID_OR_EXPIRED_RESET_TOKEN",
