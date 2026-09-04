@@ -14,9 +14,9 @@
   - Sent by the client in `Authorization: Bearer <token>`.
 - **Refresh Token:**
   - Cryptographically random opaque token (`secrets.token_urlsafe(48)`), valid for **7 days**.
-  - Stored in PostgreSQL `refresh_tokens` as a **SHA-256 hash** (`token_hash`).
-  - Delivered via `HttpOnly`, `SameSite=Lax`, `Secure` (in production) cookie (or JSON fallback for non-browser API tests).
-  - **Rotation:** Every `POST /auth/refresh` invalidates the presented refresh token (`revoked_at = now()`, `replaced_by_id = new_id`) and issues a fresh pair. If a previously revoked refresh token is reused (token theft indicator), the entire token family for that user is revoked immediately.
+  - Stored in PostgreSQL `refresh_tokens` as a **SHA-256 hash** (`token_hash`), linked to `user_id`, `business_id`, and `family_id`.
+  - Delivered via `HttpOnly`, `SameSite=Lax`, `Secure` (when `APP_ENV=production`) cookie (`stockwise_refresh_token`, `path=/api/v1/auth`). `POST /auth/refresh` and `POST /auth/logout` also accept an optional JSON body `refresh_token` fallback for non-cookie API clients; browser SPAs must rely exclusively on the `HttpOnly` cookie and never store tokens in `localStorage`.
+  - **Rotation & Reuse Detection:** Every `POST /auth/refresh` locks the token row (`SELECT ... FOR UPDATE`), invalidates the presented refresh token (`revoked_at = now()`, `replaced_by_id = new_id`), and issues a replacement in the same `family_id`. If a previously revoked refresh token is reused, the entire `family_id` is revoked immediately (`TOKEN_REUSE_DETECTED`) and audited.
 
 ### 1.3 Logout & Immediate Revocation
 - `POST /auth/logout` revokes the refresh token in PostgreSQL **and** writes the current access token's `jti` to Redis with a TTL equal to the remaining access token lifetime (≤ 15 minutes).

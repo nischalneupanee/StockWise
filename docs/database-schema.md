@@ -24,6 +24,8 @@ Stores the registered business profile (single-business deployment).
 | `address` | `TEXT` | `NULL` | Business address |
 | `logo_url` | `VARCHAR(500)` | `NULL` | Stored logo path |
 | `tax_id` | `VARCHAR(50)` | `NULL` | VAT/PAN registration number |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Business active status |
+| `singleton_guard` | `BOOLEAN` | `UNIQUE`, `NOT NULL DEFAULT TRUE`, `CHECK (singleton_guard = true)` | Enforces single-business invariant |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | |
 
@@ -63,6 +65,7 @@ Employees and business owner accounts.
 | `phone` | `VARCHAR(30)` | `NULL` | |
 | `password_hash` | `VARCHAR(255)` | `NOT NULL` | Argon2id hash |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Deactivated users blocked |
+| `is_initial_admin` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Protects initial admin from removal |
 | `last_login_at` | `TIMESTAMPTZ` | `NULL` | |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | |
@@ -73,6 +76,8 @@ Tracks issued refresh tokens for rotation and revocation.
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PK` | |
 | `user_id` | `UUID` | `FK -> users.id`, `NOT NULL`, `ON DELETE CASCADE` | Indexed |
+| `business_id` | `UUID` | `FK -> businesses.id`, `NOT NULL`, `ON DELETE CASCADE` | Indexed |
+| `family_id` | `UUID` | `NOT NULL` | Indexed token family for reuse revocation |
 | `token_hash` | `VARCHAR(64)` | `UNIQUE`, `NOT NULL` | SHA-256 hex digest |
 | `expires_at` | `TIMESTAMPTZ` | `NOT NULL` | |
 | `revoked_at` | `TIMESTAMPTZ` | `NULL` | Set on logout/rotation |

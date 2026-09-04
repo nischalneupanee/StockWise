@@ -11,11 +11,12 @@ This phased roadmap guides the build-out of StockWise from foundation to product
 - **Auth & Background Foundation:** Implemented Argon2id hashing, PyJWT access tokens, SHA-256 refresh token hashing (`app/core/security.py`), Redis `jti` revocation (`app/core/redis.py`), `get_current_user` / `require_roles` dependencies (`app/core/deps.py`), and minimal Celery setup (`app/tasks/`).
 - **Verification:** Verified Docker build/startup, PostgreSQL & Redis connectivity, Alembic migration, idempotent seeding, health/readiness endpoints, 15/15 unit & integration tests against `stockwise_test_db`, and Ruff lint/format checks.
 
-## Phase 2: Authentication, RBAC & Business Setup
-- **Auth & Security:** Argon2id password hashing, JWT access tokens, `refresh_tokens` persistence & rotation, Redis `jti` revocation blacklist, rate limiting on auth routes.
-- **Endpoints:** `/auth/register-business`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me`, `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password`.
-- **Employee & Settings:** `/employees` CRUD + activation/deactivation, `/settings` read/update, automatic Walk-in Customer creation on business setup.
-- **Verification:** Pytest integration tests for registration lock, login, token rotation, logout revocation, and RBAC permission boundaries (`Admin`, `Manager`, `Staff`).
+## Phase 2: Authentication, RBAC & Business Setup *(Completed)*
+- **Auth & Security:** Implemented Argon2id password hashing, 15-minute JWT access tokens, 7-day SHA-256-hashed refresh tokens with `HttpOnly` cookie transport (`SameSite=Lax`, `path=/api/v1/auth`), PostgreSQL `FOR UPDATE` rotation & `family_id` reuse detection, Redis `jti` blacklisting on logout/password change, and single-use password reset tokens (`dev_reset_token` exposed only when `APP_ENV=development`).
+- **Endpoints Implemented:** `/api/v1/auth/*` (`register-business`, `login`, `refresh`, `logout`, `me`, `change-password`, `forgot-password`, `reset-password`), `/api/v1/employees/*` (paginated list, create, detail, update, activate/deactivate), and `/api/v1/settings` (`GET`, `PATCH`).
+- **Models & Migration:** Added `Customer` (with `uq_customers_one_walk_in_per_business` partial unique index), `AuditLog`, `Business.singleton_guard` / `is_active`, `User.is_initial_admin`, and `RefreshToken.business_id` / `family_id` in migration `62b48ef752ca`.
+- **RBAC & Safeguards:** Centralized `RoleName` and `Permission` matrix in `app/core/rbac.py` enforced via `require_permission(...)`, plus self/initial-admin/last-admin protection.
+- **Verification:** 27/27 unit & integration tests passing against `stockwise_test_db` (including concurrency tests), Ruff lint/format clean, and live HTTP API verified.
 
 ## Phase 3: Catalog, Suppliers & Inventory Core
 - **Modules:** Categories, Products (with unique SKU enforcement & image upload), Suppliers, Customers.

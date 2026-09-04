@@ -34,14 +34,15 @@
 - `GET /health` — Public readiness check (verifies PostgreSQL and Redis connectivity).
 
 ### 2.2 Authentication (`/auth`)
-- `POST /auth/register-business` — One-time initial business + Admin registration (locked once business exists).
-- `POST /auth/login` — Authenticate with email/password; returns access token and sets/returns refresh token.
-- `POST /auth/refresh` — Rotate refresh token and issue new access token.
-- `POST /auth/logout` — Revoke refresh token and blacklist current access token `jti` in Redis.
-- `GET /auth/me` — Get current authenticated user profile and permissions.
-- `POST /auth/change-password` — Change current user's password (revokes active refresh tokens).
-- `POST /auth/forgot-password` — Request password reset token.
-- `POST /auth/reset-password` — Complete password reset with token.
+- `POST /auth/register-business` — One-time initial business, settings, roles, initial Admin, and Walk-in Customer registration (locked once business exists).
+- `POST /auth/login` — Authenticate with email/password; returns access token and sets `HttpOnly` refresh cookie.
+- `POST /auth/refresh` — Rotate refresh token atomically and issue new access token.
+- `POST /auth/logout` — Idempotently revoke refresh token and blacklist current access token `jti` in Redis.
+- `GET /auth/me` — Get current authenticated user profile.
+- `PATCH /auth/me` — Update permitted profile fields (`full_name`, `phone`).
+- `POST /auth/change-password` — Change current user's password (revokes active sessions).
+- `POST /auth/forgot-password` — Request single-use password reset token (returns `dev_reset_token` only in `development`).
+- `POST /auth/reset-password` — Complete password reset with token and revoke active sessions.
 
 ### 2.3 Employees (`/employees`) — *Admin only*
 - `GET /employees` — List employees (paginated, filter by role/status).
