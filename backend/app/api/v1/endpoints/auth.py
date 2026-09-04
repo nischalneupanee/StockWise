@@ -111,13 +111,11 @@ async def refresh(
     """Rotate refresh token atomically and issue a new access token."""
     request_id, ip_address = _request_meta(request)
     raw_refresh = refresh_cookie or (payload.refresh_token if payload else None)
-    access_token, expires_in, new_refresh, user_profile = (
-        await auth_service.refresh_user_session(
-            db,
-            raw_refresh,
-            request_id=request_id,
-            ip_address=ip_address,
-        )
+    access_token, expires_in, new_refresh, user_profile = await auth_service.refresh_user_session(
+        db,
+        raw_refresh,
+        request_id=request_id,
+        ip_address=ip_address,
     )
     _set_refresh_cookie(response, new_refresh)
     return TokenResponse(

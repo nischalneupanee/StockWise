@@ -67,9 +67,7 @@ async def get_employee(
     db: AsyncSession = Depends(get_db),
 ) -> EmployeeResponse:
     """Retrieve a single employee within the current business (Admin only)."""
-    employee = await employee_service.get_employee(
-        db, current_user.business_id, employee_id
-    )
+    employee = await employee_service.get_employee(db, current_user.business_id, employee_id)
     return employee_service.to_employee_response(employee)
 
 

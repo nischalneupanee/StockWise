@@ -21,9 +21,7 @@ _SENSITIVE_KEYS = frozenset(
 def _sanitize_metadata(metadata: dict[str, Any] | None) -> dict[str, Any] | None:
     if not metadata:
         return None
-    return {
-        k: v for k, v in metadata.items() if k.lower() not in _SENSITIVE_KEYS
-    }
+    return {k: v for k, v in metadata.items() if k.lower() not in _SENSITIVE_KEYS}
 
 
 async def record_audit_event(

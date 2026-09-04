@@ -27,9 +27,7 @@ class Business(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     """Registered business profile (single-business deployment)."""
 
     __tablename__ = "businesses"
-    __table_args__ = (
-        CheckConstraint("singleton_guard = true", name="singleton_guard_true"),
-    )
+    __table_args__ = (CheckConstraint("singleton_guard = true", name="singleton_guard_true"),)
 
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
