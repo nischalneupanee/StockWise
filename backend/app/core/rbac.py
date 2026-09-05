@@ -20,6 +20,8 @@ class Permission(StrEnum):
     PRODUCTS_WRITE = "products:write"
     INVENTORY_READ = "inventory:read"
     INVENTORY_ADJUST = "inventory:adjust"
+    INVENTORY_MOVEMENTS_READ = "inventory:movements:read"
+    INVENTORY_VALUATION_READ = "inventory:valuation:read"
     SUPPLIERS_MANAGE = "suppliers:manage"
     PURCHASES_MANAGE = "purchases:manage"
     CUSTOMERS_READ = "customers:read"
@@ -47,6 +49,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.PRODUCTS_WRITE,
             Permission.INVENTORY_READ,
             Permission.INVENTORY_ADJUST,
+            Permission.INVENTORY_MOVEMENTS_READ,
+            Permission.INVENTORY_VALUATION_READ,
             Permission.SUPPLIERS_MANAGE,
             Permission.PURCHASES_MANAGE,
             Permission.CUSTOMERS_READ,
