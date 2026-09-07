@@ -64,9 +64,7 @@ async def _validate_category_for_assignment(
 ) -> Category:
     category = (
         await db.execute(
-            select(Category).where(
-                Category.id == category_id, Category.business_id == business_id
-            )
+            select(Category).where(Category.id == category_id, Category.business_id == business_id)
         )
     ).scalar_one_or_none()
     if category is None:
@@ -93,9 +91,7 @@ def _map_product_integrity_error(exc: IntegrityError) -> ConflictError:
     )
 
 
-async def get_product(
-    db: AsyncSession, business_id: uuid.UUID, product_id: uuid.UUID
-) -> Product:
+async def get_product(db: AsyncSession, business_id: uuid.UUID, product_id: uuid.UUID) -> Product:
     stmt = (
         select(Product)
         .options(selectinload(Product.category))
@@ -151,9 +147,7 @@ async def list_products(
     if max_price is not None:
         filters.append(Product.selling_price <= max_price)
 
-    total = int(
-        (await db.execute(select(func.count(Product.id)).where(*filters))).scalar_one()
-    )
+    total = int((await db.execute(select(func.count(Product.id)).where(*filters))).scalar_one())
     sort_col = _PRODUCT_SORT_COLUMNS.get(sort_by, Product.created_at)
     order_expr = sort_col.desc() if sort_order == "desc" else sort_col.asc()
 
@@ -315,16 +309,12 @@ async def update_product_status(
     product = await get_product(db, actor.business_id, product_id)
     cat = product.category
     product.status = str(payload.status)
-    product.archived_at = (
-        datetime.now(UTC) if payload.status == EntityStatus.ARCHIVED else None
-    )
+    product.archived_at = datetime.now(UTC) if payload.status == EntityStatus.ARCHIVED else None
 
     await record_audit_event(
         db,
         event_type=(
-            "PRODUCT_ARCHIVED"
-            if payload.status == EntityStatus.ARCHIVED
-            else "PRODUCT_ACTIVATED"
+            "PRODUCT_ARCHIVED" if payload.status == EntityStatus.ARCHIVED else "PRODUCT_ACTIVATED"
         ),
         business_id=actor.business_id,
         actor_id=actor.id,

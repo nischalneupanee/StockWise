@@ -41,9 +41,7 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("purchase_price >= 0", name="purchase_price_non_negative"),
         CheckConstraint("selling_price >= 0", name="selling_price_non_negative"),
         CheckConstraint("current_stock >= 0", name="current_stock_non_negative"),
-        CheckConstraint(
-            "min_stock_threshold >= 0", name="min_stock_threshold_non_negative"
-        ),
+        CheckConstraint("min_stock_threshold >= 0", name="min_stock_threshold_non_negative"),
     )
 
     business_id: Mapped[uuid.UUID] = mapped_column(
@@ -77,9 +75,7 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default="active", default="active", index=True
     )
-    archived_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     category: Mapped["Category | None"] = relationship(back_populates="products")
     movements: Mapped[list["InventoryMovement"]] = relationship(back_populates="product")

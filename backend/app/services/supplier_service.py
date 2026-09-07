@@ -28,9 +28,7 @@ _SUPPLIER_SORT_COLUMNS = {
 async def get_supplier(
     db: AsyncSession, business_id: uuid.UUID, supplier_id: uuid.UUID
 ) -> Supplier:
-    stmt = select(Supplier).where(
-        Supplier.id == supplier_id, Supplier.business_id == business_id
-    )
+    stmt = select(Supplier).where(Supplier.id == supplier_id, Supplier.business_id == business_id)
     supplier = (await db.execute(stmt)).scalar_one_or_none()
     if supplier is None:
         raise NotFoundError(message="Supplier not found.", code="SUPPLIER_NOT_FOUND")
@@ -62,9 +60,7 @@ async def list_suppliers(
     if status_filter is not None:
         filters.append(Supplier.status == str(status_filter))
 
-    total = int(
-        (await db.execute(select(func.count(Supplier.id)).where(*filters))).scalar_one()
-    )
+    total = int((await db.execute(select(func.count(Supplier.id)).where(*filters))).scalar_one())
 
     sort_col = _SUPPLIER_SORT_COLUMNS.get(sort_by, Supplier.name)
     order_expr = sort_col.desc() if sort_order == "desc" else sort_col.asc()
@@ -178,16 +174,12 @@ async def update_supplier_status(
 ) -> SupplierResponse:
     supplier = await get_supplier(db, actor.business_id, supplier_id)
     supplier.status = str(payload.status)
-    supplier.archived_at = (
-        datetime.now(UTC) if payload.status == EntityStatus.ARCHIVED else None
-    )
+    supplier.archived_at = datetime.now(UTC) if payload.status == EntityStatus.ARCHIVED else None
 
     await record_audit_event(
         db,
         event_type=(
-            "SUPPLIER_ARCHIVED"
-            if payload.status == EntityStatus.ARCHIVED
-            else "SUPPLIER_ACTIVATED"
+            "SUPPLIER_ARCHIVED" if payload.status == EntityStatus.ARCHIVED else "SUPPLIER_ACTIVATED"
         ),
         business_id=actor.business_id,
         actor_id=actor.id,

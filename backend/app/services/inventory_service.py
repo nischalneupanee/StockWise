@@ -202,9 +202,7 @@ async def adjust_stock(
                 status_code=400,
             )
         new_qty = payload.quantity
-        movement_type = (
-            MovementType.ADJUSTMENT_IN if delta > 0 else MovementType.ADJUSTMENT_OUT
-        )
+        movement_type = MovementType.ADJUSTMENT_IN if delta > 0 else MovementType.ADJUSTMENT_OUT
         audit_event = "STOCK_ADJUSTED"
 
     if new_qty < 0:
@@ -310,9 +308,7 @@ async def list_inventory_overview(
     elif stock_filter == "out_of_stock":
         filters.append(Product.current_stock == 0)
 
-    total = int(
-        (await db.execute(select(func.count(Product.id)).where(*filters))).scalar_one()
-    )
+    total = int((await db.execute(select(func.count(Product.id)).where(*filters))).scalar_one())
     stmt = (
         select(Product)
         .options(selectinload(Product.category))
@@ -413,9 +409,7 @@ async def list_movements(
         filters.append(InventoryMovement.created_at <= end_date)
 
     total = int(
-        (
-            await db.execute(select(func.count(InventoryMovement.id)).where(*filters))
-        ).scalar_one()
+        (await db.execute(select(func.count(InventoryMovement.id)).where(*filters))).scalar_one()
     )
     stmt = (
         select(InventoryMovement)
@@ -450,21 +444,17 @@ async def get_movement(
     )
     movement = (await db.execute(stmt)).scalar_one_or_none()
     if movement is None:
-        raise NotFoundError(
-            message="Inventory movement not found.", code="MOVEMENT_NOT_FOUND"
-        )
+        raise NotFoundError(message="Inventory movement not found.", code="MOVEMENT_NOT_FOUND")
     return _to_movement_response(movement)
 
 
 async def reconcile_product_stock(
     db: AsyncSession, business_id: uuid.UUID, product_id: uuid.UUID
 ) -> tuple[int, int]:
-    """Return (product.current_stock, SUM(movement.quantity_change)) for consistency verification."""
+    """Return (product.current_stock, SUM(movement.quantity_change)) for consistency checks."""
     product = (
         await db.execute(
-            select(Product).where(
-                Product.id == product_id, Product.business_id == business_id
-            )
+            select(Product).where(Product.id == product_id, Product.business_id == business_id)
         )
     ).scalar_one_or_none()
     if product is None:

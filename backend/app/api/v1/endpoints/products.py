@@ -84,9 +84,7 @@ async def get_product(
     current_user: User = Depends(require_permission(Permission.PRODUCTS_READ)),
     db: AsyncSession = Depends(get_db),
 ) -> ProductResponse:
-    product = await product_service.get_product(
-        db, current_user.business_id, product_id
-    )
+    product = await product_service.get_product(db, current_user.business_id, product_id)
     return product_service._to_product_response(product)
 
 

@@ -66,9 +66,7 @@ async def get_supplier(
     current_user: User = Depends(require_permission(Permission.SUPPLIERS_MANAGE)),
     db: AsyncSession = Depends(get_db),
 ) -> SupplierResponse:
-    supplier = await supplier_service.get_supplier(
-        db, current_user.business_id, supplier_id
-    )
+    supplier = await supplier_service.get_supplier(db, current_user.business_id, supplier_id)
     return SupplierResponse.model_validate(supplier)
 
 

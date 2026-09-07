@@ -61,9 +61,7 @@ async def get_category(
     current_user: User = Depends(require_permission(Permission.PRODUCTS_READ)),
     db: AsyncSession = Depends(get_db),
 ) -> CategoryResponse:
-    category = await category_service.get_category(
-        db, current_user.business_id, category_id
-    )
+    category = await category_service.get_category(db, current_user.business_id, category_id)
     return CategoryResponse.model_validate(category)
 
 

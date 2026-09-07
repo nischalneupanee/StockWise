@@ -24,9 +24,7 @@ from app.services.audit_service import record_audit_event
 async def get_category(
     db: AsyncSession, business_id: uuid.UUID, category_id: uuid.UUID
 ) -> Category:
-    stmt = select(Category).where(
-        Category.id == category_id, Category.business_id == business_id
-    )
+    stmt = select(Category).where(Category.id == category_id, Category.business_id == business_id)
     category = (await db.execute(stmt)).scalar_one_or_none()
     if category is None:
         raise NotFoundError(message="Category not found.", code="CATEGORY_NOT_FOUND")
@@ -48,9 +46,7 @@ async def list_categories(
     if status_filter is not None:
         filters.append(Category.status == str(status_filter))
 
-    total = int(
-        (await db.execute(select(func.count(Category.id)).where(*filters))).scalar_one()
-    )
+    total = int((await db.execute(select(func.count(Category.id)).where(*filters))).scalar_one())
     stmt = (
         select(Category)
         .where(*filters)
@@ -80,9 +76,7 @@ async def create_category(
 ) -> CategoryResponse:
     cleaned_name = payload.name.strip()
     if not cleaned_name:
-        raise ConflictError(
-            message="Category name cannot be blank.", code="INVALID_CATEGORY_NAME"
-        )
+        raise ConflictError(message="Category name cannot be blank.", code="INVALID_CATEGORY_NAME")
 
     category = Category(
         business_id=actor.business_id,
@@ -175,16 +169,12 @@ async def update_category_status(
 ) -> CategoryResponse:
     category = await get_category(db, actor.business_id, category_id)
     category.status = str(payload.status)
-    category.archived_at = (
-        datetime.now(UTC) if payload.status == EntityStatus.ARCHIVED else None
-    )
+    category.archived_at = datetime.now(UTC) if payload.status == EntityStatus.ARCHIVED else None
 
     await record_audit_event(
         db,
         event_type=(
-            "CATEGORY_ARCHIVED"
-            if payload.status == EntityStatus.ARCHIVED
-            else "CATEGORY_ACTIVATED"
+            "CATEGORY_ARCHIVED" if payload.status == EntityStatus.ARCHIVED else "CATEGORY_ACTIVATED"
         ),
         business_id=actor.business_id,
         actor_id=actor.id,

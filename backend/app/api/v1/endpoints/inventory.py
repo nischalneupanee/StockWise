@@ -113,9 +113,7 @@ async def get_movement(
     current_user: User = Depends(require_permission(Permission.INVENTORY_MOVEMENTS_READ)),
     db: AsyncSession = Depends(get_db),
 ) -> InventoryMovementResponse:
-    return await inventory_service.get_movement(
-        db, current_user.business_id, movement_id
-    )
+    return await inventory_service.get_movement(db, current_user.business_id, movement_id)
 
 
 @router.post(
