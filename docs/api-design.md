@@ -58,29 +58,37 @@
 - `GET /dashboard/recent-activity` — Recent sales, low-stock alerts, and recent stock movements.
 
 ### 2.5 Categories (`/categories`)
-- `GET /categories` — List/search categories (*All roles*).
+- `GET /categories` — List/search/filter categories (*Admin, Manager, Staff*).
 - `POST /categories` — Create category (*Admin, Manager*).
-- `PATCH /categories/{id}` — Update category (*Admin, Manager*).
-- `DELETE /categories/{id}` — Delete category if no products are assigned (*Admin, Manager*).
+- `GET /categories/{category_id}` — Get category details (*Admin, Manager, Staff*).
+- `PATCH /categories/{category_id}` — Update category (*Admin, Manager*).
+- `PATCH /categories/{category_id}/status` — Archive or activate category (*Admin, Manager*).
+- `DELETE /categories/{category_id}` — Hard-delete unused category; returns `409 CATEGORY_IN_USE` if referenced by products (*Admin, Manager*).
 
 ### 2.6 Products (`/products`)
-- `GET /products` — List products with search (`q`), `category_id`, `status`, `stock_status` (`low`, `out`), sorting, and pagination (*All roles*).
-- `POST /products` — Create product with unique SKU (*Admin, Manager*).
-- `GET /products/{id}` — Product details (*All roles*).
-- `PATCH /products/{id}` — Update product details/prices/threshold (*Admin, Manager*).
-- `POST /products/{id}/image` — Upload/replace product image (*Admin, Manager*).
-- `PATCH /products/{id}/archive` — Archive/restore product (*Admin, Manager*).
+- `GET /products` — List products with search (`name`, `sku`, `barcode`), `category_id`, `status`, `low_stock`, `out_of_stock`, `min_price`, `max_price`, safe sorting, and pagination (*Admin, Manager, Staff*).
+- `POST /products` — Create product with unique normalized `SKU`, optional unique `barcode`, and optional `opening_stock` (*Admin, Manager*).
+- `GET /products/{product_id}` — Product details (*Admin, Manager, Staff*).
+- `PATCH /products/{product_id}` — Update catalog fields; forbids direct `current_stock` edits (*Admin, Manager*).
+- `PATCH /products/{product_id}/status` — Archive or activate product (*Admin, Manager*).
+- `DELETE /products/{product_id}` — Archive product safely (*Admin, Manager*).
 
 ### 2.7 Inventory (`/inventory`)
-- `GET /inventory/overview` — Stock levels, valuation, low-stock & out-of-stock lists (*All roles*; valuation restricted to *Admin, Manager*).
-- `GET /inventory/movements` — Paginated stock movement ledger filterable by `product_id`, `movement_type`, and date range (*Admin, Manager*).
-- `POST /inventory/adjustments` — Perform manual stock-in, stock-out, or correction with reason (*Admin, Manager*).
+- `GET /inventory` — Paginated active stock overview with `stock_status` (*Admin, Manager, Staff*).
+- `GET /inventory/summary` — Real database-derived stock counts, cost valuation, and estimated retail value (*Admin, Manager*).
+- `GET /inventory/low-stock` — Active products with `0 < current_stock <= min_stock_threshold` (*Admin, Manager, Staff*).
+- `GET /inventory/out-of-stock` — Active products with `current_stock == 0` (*Admin, Manager, Staff*).
+- `GET /inventory/movements` — Append-only stock movement ledger filterable by `product_id`, `movement_type`, `actor_id`, `start_date`, `end_date` (*Admin, Manager*).
+- `GET /inventory/movements/{movement_id}` — Single movement record (*Admin, Manager*).
+- `POST /inventory/adjustments` — Atomic `INCREASE` / `DECREASE` / `SET` adjustment with `Idempotency-Key` support (*Admin, Manager*).
 
 ### 2.8 Suppliers (`/suppliers`) — *Admin, Manager*
-- `GET /suppliers` — List/search suppliers.
+- `GET /suppliers` — List/search (`name`, `contact_person`, `email`, `phone`), filter by `status`, sort, and paginate.
 - `POST /suppliers` — Create supplier.
-- `GET /suppliers/{id}` — Supplier details + purchase history summary.
-- `PATCH /suppliers/{id}` — Update supplier info/status.
+- `GET /suppliers/{supplier_id}` — Supplier details.
+- `PATCH /suppliers/{supplier_id}` — Update supplier info.
+- `PATCH /suppliers/{supplier_id}/status` — Archive or activate supplier.
+- `DELETE /suppliers/{supplier_id}` — Archive supplier safely.
 
 ### 2.9 Purchases (`/purchases`) — *Admin, Manager*
 - `GET /purchases` — List/filter purchases by status, supplier, and date range.

@@ -14,9 +14,9 @@
 
 ## 2. Critical Test Scenarios (Mandatory Coverage)
 
-- **Implemented & Verified (Phase 2 — 27 tests passing):**
-  - Unit (`test_config.py`, `test_rbac.py`, `test_security.py`): Settings validation, RBAC matrix, Argon2id hashing, JWT creation/expiry, refresh token hashing.
-  - Integration (`test_health_and_db.py`, `test_models_and_auth_deps.py`, `test_auth_flows.py`, `test_employees_settings_audit.py`): Health/readiness, Alembic migrations, DB constraints, business registration & concurrency lock, walk-in customer uniqueness, login/logout/refresh rotation & reuse detection, concurrent refresh, password change/reset, employee CRUD & safeguards, settings RBAC/validation, and audit logging.
+- **Implemented & Verified (Phase 3 — 33 tests passing):**
+  - Unit (`test_config.py`, `test_rbac.py`, `test_security.py`): 12 tests.
+  - Integration (`test_health_and_db.py`, `test_models_and_auth_deps.py`, `test_auth_flows.py`, `test_employees_settings_audit.py`, `test_categories_and_suppliers.py`, `test_products.py`, `test_inventory_and_concurrency.py`): 21 tests including concurrent stock deductions, idempotency conflict detection, ledger reconciliation, and cross-business isolation.
 
 ### 2.1 Authentication & RBAC
 - Initial business registration succeeds once and returns `409 Conflict` on subsequent attempts.

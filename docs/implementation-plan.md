@@ -18,10 +18,11 @@ This phased roadmap guides the build-out of StockWise from foundation to product
 - **RBAC & Safeguards:** Centralized `RoleName` and `Permission` matrix in `app/core/rbac.py` enforced via `require_permission(...)`, plus self/initial-admin/last-admin protection.
 - **Verification:** 27/27 unit & integration tests passing against `stockwise_test_db` (including concurrency tests), Ruff lint/format clean, and live HTTP API verified.
 
-## Phase 3: Catalog, Suppliers & Inventory Core
-- **Modules:** Categories, Products (with unique SKU enforcement & image upload), Suppliers, Customers.
-- **Inventory Engine:** `InventoryService` handling manual stock-in, stock-out, and stock adjustments with mandatory `InventoryMovement` creation.
-- **Verification:** Unit & integration tests verifying SKU uniqueness, category deletion safety, inventory valuation, and movement audit trail accuracy.
+## Phase 3: Catalog, Suppliers & Inventory Core *(Completed)*
+- **Modules Implemented:** Categories (`POST`, `GET`, `PATCH`, `PATCH /status`, safe `DELETE` blocked when referenced), Suppliers (`POST`, `GET`, `PATCH`, `PATCH /status`, archive `DELETE`), Products (`POST` with optional `opening_stock`, `GET` with search/filter/sort/pagination, `PATCH` forbidding direct stock edits, `PATCH /status`, archive `DELETE`).
+- **Inventory Engine:** Centralized `InventoryService` with `SELECT ... FOR UPDATE` row locking, `IdempotencyRecord` (`idempotency_keys`) enforcement, append-only `InventoryMovement` ledger (`OPENING_STOCK`, `ADJUSTMENT_IN`, `ADJUSTMENT_OUT`), real SQL valuation summary (`inventory_valuation_cost` and `estimated_retail_value`), low/out-of-stock queries, and `reconcile_product_stock`.
+- **Migration:** Added `697028a6373a_add_categories_suppliers_products_.py` (case-insensitive category name unique index, business-scoped `SKU` unique constraint, partial unique `barcode` index, non-negative check constraints).
+- **Verification:** 33/33 unit & integration tests passing against `stockwise_test_db` (including concurrent stock deductions), Ruff lint/format clean, and 30 OpenAPI paths live.
 
 ## Phase 4: Purchasing & Receiving Workflows
 - **Modules:** Purchase Orders (`draft`, `ordered`, `partially_received`, `received`, `cancelled`).
