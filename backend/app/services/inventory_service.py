@@ -3,7 +3,7 @@ import json
 import math
 import uuid
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import and_, case, func, or_, select
@@ -277,6 +277,94 @@ async def adjust_stock(
 
     await db.commit()
     return response_obj
+
+
+async def receive_purchase_items(
+    db: AsyncSession,
+    actor: User,
+    *,
+    receipt_id: uuid.UUID,
+    reason: str,
+    items: list[tuple[uuid.UUID, int, Decimal]],
+    idempotency_key: str | None = None,
+) -> list[InventoryMovement]:
+    """Atomically receive purchased stock, update weighted-average cost, and log movements.
+
+    Caller owns the outer database transaction and must not expect this helper to commit.
+    """
+    if not items:
+        return []
+
+    sorted_items = sorted(items, key=lambda entry: entry[0])
+    product_ids = [entry[0] for entry in sorted_items]
+
+    locked_rows = (
+        await db.execute(
+            select(Product)
+            .where(
+                Product.id.in_(product_ids),
+                Product.business_id == actor.business_id,
+            )
+            .order_by(Product.id.asc())
+            .with_for_update()
+        )
+    ).scalars().all()
+    products_by_id = {p.id: p for p in locked_rows}
+
+    movements: list[InventoryMovement] = []
+    for product_id, qty_received, actual_unit_cost in sorted_items:
+        product = products_by_id.get(product_id)
+        if product is None:
+            raise NotFoundError(
+                message=f"Product '{product_id}' not found.",
+                code="PRODUCT_NOT_FOUND",
+            )
+        if qty_received <= 0:
+            raise StockWiseError(
+                message="Received quantity must be positive.",
+                code="INVALID_QUANTITY",
+                status_code=400,
+            )
+
+        existing_stock = product.current_stock
+        new_stock = existing_stock + qty_received
+
+        if existing_stock == 0:
+            new_avg_cost = actual_unit_cost.quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        else:
+            total_value = (Decimal(existing_stock) * product.purchase_price) + (
+                Decimal(qty_received) * actual_unit_cost
+            )
+            new_avg_cost = (total_value / Decimal(new_stock)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+
+        product.purchase_price = new_avg_cost
+        product.current_stock = new_stock
+
+        movement = InventoryMovement(
+            business_id=actor.business_id,
+            product_id=product.id,
+            movement_type=str(MovementType.PURCHASE_RECEIPT),
+            quantity_change=qty_received,
+            previous_quantity=existing_stock,
+            new_quantity=new_stock,
+            unit_cost_snapshot=actual_unit_cost.quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            ),
+            reference_type="purchase_receipt",
+            reference_id=receipt_id,
+            reason=reason,
+            actor_id=actor.id,
+            idempotency_key=idempotency_key,
+        )
+        db.add(movement)
+        movements.append(movement)
+
+    await db.flush()
+    return movements
 
 
 async def list_inventory_overview(
