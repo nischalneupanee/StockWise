@@ -23,6 +23,13 @@ class Permission(StrEnum):
     INVENTORY_MOVEMENTS_READ = "inventory:movements:read"
     INVENTORY_VALUATION_READ = "inventory:valuation:read"
     SUPPLIERS_MANAGE = "suppliers:manage"
+    PURCHASES_READ = "purchases:read"
+    PURCHASES_CREATE = "purchases:create"
+    PURCHASES_UPDATE = "purchases:update"
+    PURCHASES_ORDER = "purchases:order"
+    PURCHASES_RECEIVE = "purchases:receive"
+    PURCHASES_CANCEL = "purchases:cancel"
+    PURCHASES_SUMMARY_READ = "purchases:summary:read"
     PURCHASES_MANAGE = "purchases:manage"
     CUSTOMERS_READ = "customers:read"
     CUSTOMERS_CREATE = "customers:create"
@@ -52,6 +59,13 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.INVENTORY_MOVEMENTS_READ,
             Permission.INVENTORY_VALUATION_READ,
             Permission.SUPPLIERS_MANAGE,
+            Permission.PURCHASES_READ,
+            Permission.PURCHASES_CREATE,
+            Permission.PURCHASES_UPDATE,
+            Permission.PURCHASES_ORDER,
+            Permission.PURCHASES_RECEIVE,
+            Permission.PURCHASES_CANCEL,
+            Permission.PURCHASES_SUMMARY_READ,
             Permission.PURCHASES_MANAGE,
             Permission.CUSTOMERS_READ,
             Permission.CUSTOMERS_CREATE,
