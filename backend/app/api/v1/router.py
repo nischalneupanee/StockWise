@@ -7,6 +7,7 @@ from app.api.v1.endpoints import (
     health,
     inventory,
     products,
+    purchases,
     settings,
     suppliers,
 )
@@ -20,3 +21,4 @@ api_router.include_router(categories.router)
 api_router.include_router(suppliers.router)
 api_router.include_router(products.router)
 api_router.include_router(inventory.router)
+api_router.include_router(purchases.router)
