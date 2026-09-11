@@ -152,9 +152,7 @@ async def _validate_active_supplier(
 ) -> Supplier:
     supplier = (
         await db.execute(
-            select(Supplier).where(
-                Supplier.id == supplier_id, Supplier.business_id == business_id
-            )
+            select(Supplier).where(Supplier.id == supplier_id, Supplier.business_id == business_id)
         )
     ).scalar_one_or_none()
     if supplier is None:
@@ -186,13 +184,17 @@ async def _validate_and_build_items(
         product_ids.append(item.product_id)
 
     products = (
-        await db.execute(
-            select(Product).where(
-                Product.id.in_(product_ids),
-                Product.business_id == business_id,
+        (
+            await db.execute(
+                select(Product).where(
+                    Product.id.in_(product_ids),
+                    Product.business_id == business_id,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     products_by_id = {p.id: p for p in products}
 
     built_items: list[PurchaseItem] = []
@@ -233,9 +235,7 @@ async def _validate_and_build_items(
     return built_items, _money(subtotal)
 
 
-def _compute_totals(
-    subtotal: Decimal, discount_amount: Decimal, tax_amount: Decimal
-) -> Decimal:
+def _compute_totals(subtotal: Decimal, discount_amount: Decimal, tax_amount: Decimal) -> Decimal:
     if discount_amount > subtotal:
         raise StockWiseError(
             message="Discount amount cannot exceed purchase subtotal.",
@@ -254,9 +254,7 @@ async def create_purchase(
     ip_address: str | None = None,
 ) -> PurchaseResponse:
     supplier = await _validate_active_supplier(db, actor.business_id, payload.supplier_id)
-    built_items, subtotal = await _validate_and_build_items(
-        db, actor.business_id, payload.items
-    )
+    built_items, subtotal = await _validate_and_build_items(db, actor.business_id, payload.items)
     discount = _money(payload.discount_amount)
     tax = _money(payload.tax_amount)
     grand_total = _compute_totals(subtotal, discount, tax)
@@ -347,9 +345,7 @@ async def list_purchases(
     if order_date_to is not None:
         filters.append(Purchase.order_date <= order_date_to)
 
-    total = int(
-        (await db.execute(select(func.count(Purchase.id)).where(*filters))).scalar_one()
-    )
+    total = int((await db.execute(select(func.count(Purchase.id)).where(*filters))).scalar_one())
     sort_col = _PURCHASE_SORT_COLUMNS.get(sort_by, Purchase.created_at)
     order_expr = sort_col.desc() if sort_order == "desc" else sort_col.asc()
 
@@ -488,13 +484,17 @@ async def order_purchase(
     await _validate_active_supplier(db, actor.business_id, purchase.supplier_id)
     product_ids = [item.product_id for item in purchase.items]
     products = (
-        await db.execute(
-            select(Product).where(
-                Product.id.in_(product_ids),
-                Product.business_id == actor.business_id,
+        (
+            await db.execute(
+                select(Product).where(
+                    Product.id.in_(product_ids),
+                    Product.business_id == actor.business_id,
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     if len(products) != len(product_ids) or any(
         p.status != str(EntityStatus.ACTIVE) for p in products
     ):
@@ -523,9 +523,7 @@ async def order_purchase(
     return await get_purchase(db, actor.business_id, purchase.id)
 
 
-def _hash_receipt_payload(
-    purchase_id: uuid.UUID, payload: PurchaseReceiptCreateRequest
-) -> str:
+def _hash_receipt_payload(purchase_id: uuid.UUID, payload: PurchaseReceiptCreateRequest) -> str:
     canonical = json.dumps(
         {
             "purchase_id": str(purchase_id),
@@ -573,6 +571,16 @@ async def receive_purchase(
     endpoint_key = f"POST /purchases/{purchase_id}/receipts"
     request_hash = _hash_receipt_payload(purchase_id, payload)
 
+    purchase = (
+        await db.execute(
+            select(Purchase)
+            .where(Purchase.id == purchase_id, Purchase.business_id == actor.business_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if purchase is None:
+        raise NotFoundError(message="Purchase order not found.", code="PURCHASE_NOT_FOUND")
+
     existing_idem = (
         await db.execute(
             select(IdempotencyRecord)
@@ -591,16 +599,6 @@ async def receive_purchase(
                 code="IDEMPOTENCY_KEY_CONFLICT",
             )
         return PurchaseReceiptResponse.model_validate(existing_idem.response_body)
-
-    purchase = (
-        await db.execute(
-            select(Purchase)
-            .where(Purchase.id == purchase_id, Purchase.business_id == actor.business_id)
-            .with_for_update()
-        )
-    ).scalar_one_or_none()
-    if purchase is None:
-        raise NotFoundError(message="Purchase order not found.", code="PURCHASE_NOT_FOUND")
 
     if purchase.status == str(PurchaseStatus.CANCELLED):
         raise ConflictError(
@@ -623,13 +621,17 @@ async def receive_purchase(
 
     # Lock all PurchaseItems for this purchase in deterministic ID order
     locked_items = (
-        await db.execute(
-            select(PurchaseItem)
-            .where(PurchaseItem.purchase_id == purchase.id)
-            .order_by(PurchaseItem.id.asc())
-            .with_for_update()
+        (
+            await db.execute(
+                select(PurchaseItem)
+                .where(PurchaseItem.purchase_id == purchase.id)
+                .order_by(PurchaseItem.id.asc())
+                .with_for_update()
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     items_by_id = {item.id: item for item in locked_items}
 
     seen_item_ids: set[uuid.UUID] = set()
@@ -648,7 +650,9 @@ async def receive_purchase(
         p_item = items_by_id.get(req_item.purchase_item_id)
         if p_item is None:
             raise StockWiseError(
-                message=f"Purchase item '{req_item.purchase_item_id}' does not belong to this purchase.",
+                message=(
+                    f"Purchase item '{req_item.purchase_item_id}' does not belong to this purchase."
+                ),
                 code="INVALID_PURCHASE_ITEM",
                 status_code=400,
             )
@@ -694,6 +698,7 @@ async def receive_purchase(
         supplier_delivery_ref=payload.supplier_delivery_ref,
         notes=payload.notes,
         total_received_value=_money(total_receipt_value),
+        items=[],
     )
     db.add(receipt)
     await db.flush()
@@ -832,9 +837,7 @@ async def list_purchase_receipts(
 ) -> list[PurchaseReceiptResponse]:
     purchase = (
         await db.execute(
-            select(Purchase).where(
-                Purchase.id == purchase_id, Purchase.business_id == business_id
-            )
+            select(Purchase).where(Purchase.id == purchase_id, Purchase.business_id == business_id)
         )
     ).scalar_one_or_none()
     if purchase is None:
@@ -843,9 +846,7 @@ async def list_purchase_receipts(
     stmt = (
         select(PurchaseReceipt)
         .options(
-            selectinload(PurchaseReceipt.items).selectinload(
-                PurchaseReceiptItem.purchase_item
-            )
+            selectinload(PurchaseReceipt.items).selectinload(PurchaseReceiptItem.purchase_item)
         )
         .where(
             PurchaseReceipt.purchase_id == purchase_id,
@@ -854,10 +855,7 @@ async def list_purchase_receipts(
         .order_by(PurchaseReceipt.created_at.desc())
     )
     receipts = (await db.execute(stmt)).scalars().all()
-    return [
-        _to_receipt_response(r, purchase_number=purchase.purchase_number)
-        for r in receipts
-    ]
+    return [_to_receipt_response(r, purchase_number=purchase.purchase_number) for r in receipts]
 
 
 async def get_purchase_receipt(
@@ -870,9 +868,7 @@ async def get_purchase_receipt(
         select(PurchaseReceipt)
         .options(
             selectinload(PurchaseReceipt.purchase),
-            selectinload(PurchaseReceipt.items).selectinload(
-                PurchaseReceiptItem.purchase_item
-            ),
+            selectinload(PurchaseReceipt.items).selectinload(PurchaseReceiptItem.purchase_item),
         )
         .where(
             PurchaseReceipt.id == receipt_id,
@@ -882,29 +878,21 @@ async def get_purchase_receipt(
     )
     receipt = (await db.execute(stmt)).scalar_one_or_none()
     if receipt is None:
-        raise NotFoundError(
-            message="Purchase receipt not found.", code="RECEIPT_NOT_FOUND"
-        )
+        raise NotFoundError(message="Purchase receipt not found.", code="RECEIPT_NOT_FOUND")
     return _to_receipt_response(receipt)
 
 
-async def get_purchase_summary(
-    db: AsyncSession, business_id: uuid.UUID
-) -> PurchaseSummaryResponse:
+async def get_purchase_summary(db: AsyncSession, business_id: uuid.UUID) -> PurchaseSummaryResponse:
     counts_row = (
         await db.execute(
             select(
                 func.count(Purchase.id),
                 func.coalesce(
-                    func.sum(
-                        case((Purchase.status == str(PurchaseStatus.DRAFT), 1), else_=0)
-                    ),
+                    func.sum(case((Purchase.status == str(PurchaseStatus.DRAFT), 1), else_=0)),
                     0,
                 ),
                 func.coalesce(
-                    func.sum(
-                        case((Purchase.status == str(PurchaseStatus.ORDERED), 1), else_=0)
-                    ),
+                    func.sum(case((Purchase.status == str(PurchaseStatus.ORDERED), 1), else_=0)),
                     0,
                 ),
                 func.coalesce(
@@ -920,15 +908,11 @@ async def get_purchase_summary(
                     0,
                 ),
                 func.coalesce(
-                    func.sum(
-                        case((Purchase.status == str(PurchaseStatus.RECEIVED), 1), else_=0)
-                    ),
+                    func.sum(case((Purchase.status == str(PurchaseStatus.RECEIVED), 1), else_=0)),
                     0,
                 ),
                 func.coalesce(
-                    func.sum(
-                        case((Purchase.status == str(PurchaseStatus.CANCELLED), 1), else_=0)
-                    ),
+                    func.sum(case((Purchase.status == str(PurchaseStatus.CANCELLED), 1), else_=0)),
                     0,
                 ),
                 func.coalesce(
@@ -962,9 +946,7 @@ async def get_purchase_summary(
             await db.execute(
                 select(
                     func.coalesce(
-                        func.sum(
-                            PurchaseItem.ordered_quantity - PurchaseItem.received_quantity
-                        ),
+                        func.sum(PurchaseItem.ordered_quantity - PurchaseItem.received_quantity),
                         0,
                     )
                 )

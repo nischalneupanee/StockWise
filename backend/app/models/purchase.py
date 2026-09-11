@@ -41,9 +41,7 @@ class Purchase(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     __tablename__ = "purchases"
     __table_args__ = (
-        UniqueConstraint(
-            "business_id", "purchase_number", name="uq_purchases_business_number"
-        ),
+        UniqueConstraint("business_id", "purchase_number", name="uq_purchases_business_number"),
         CheckConstraint("subtotal >= 0", name="subtotal_non_negative"),
         CheckConstraint("discount_amount >= 0", name="discount_amount_non_negative"),
         CheckConstraint("tax_amount >= 0", name="tax_amount_non_negative"),
@@ -87,9 +85,7 @@ class Purchase(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         index=True,
     )
     order_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
-    expected_delivery_date: Mapped[date | None] = mapped_column(
-        Date, nullable=True, index=True
-    )
+    expected_delivery_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     subtotal: Mapped[Decimal] = mapped_column(
         Numeric(14, 2), nullable=False, server_default="0.00", default=Decimal("0.00")
     )
@@ -103,15 +99,9 @@ class Purchase(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Numeric(14, 2), nullable=False, server_default="0.00", default=Decimal("0.00")
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    ordered_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    received_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    cancelled_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    ordered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     supplier: Mapped["Supplier"] = relationship()
@@ -131,9 +121,7 @@ class PurchaseItem(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     __tablename__ = "purchase_items"
     __table_args__ = (
-        UniqueConstraint(
-            "purchase_id", "product_id", name="uq_purchase_items_purchase_product"
-        ),
+        UniqueConstraint("purchase_id", "product_id", name="uq_purchase_items_purchase_product"),
         CheckConstraint("ordered_quantity > 0", name="ordered_quantity_positive"),
         CheckConstraint("received_quantity >= 0", name="received_quantity_non_negative"),
         CheckConstraint(
@@ -185,9 +173,7 @@ class PurchaseReceipt(UUIDPrimaryKeyMixin, Base):
         UniqueConstraint(
             "business_id", "receipt_number", name="uq_purchase_receipts_business_number"
         ),
-        CheckConstraint(
-            "total_received_value >= 0", name="total_received_value_non_negative"
-        ),
+        CheckConstraint("total_received_value >= 0", name="total_received_value_non_negative"),
     )
 
     business_id: Mapped[uuid.UUID] = mapped_column(

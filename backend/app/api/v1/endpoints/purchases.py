@@ -197,9 +197,7 @@ async def list_purchase_receipts(
     current_user: User = Depends(require_permission(Permission.PURCHASES_READ)),
     db: AsyncSession = Depends(get_db),
 ) -> list[PurchaseReceiptResponse]:
-    return await purchase_service.list_purchase_receipts(
-        db, current_user.business_id, purchase_id
-    )
+    return await purchase_service.list_purchase_receipts(db, current_user.business_id, purchase_id)
 
 
 @router.get(
