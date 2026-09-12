@@ -91,12 +91,17 @@
 - `DELETE /suppliers/{supplier_id}` — Archive supplier safely.
 
 ### 2.9 Purchases (`/purchases`) — *Admin, Manager*
-- `GET /purchases` — List/filter purchases by status, supplier, and date range.
-- `POST /purchases` — Create purchase order (`draft` or `ordered`).
-- `GET /purchases/{id}` — Purchase order details with items and receipt history.
-- `PATCH /purchases/{id}` — Update `draft` purchase order or transition `draft -> ordered`.
-- `POST /purchases/{id}/receive` — Record full or partial stock receipt (requires `Idempotency-Key`).
-- `POST /purchases/{id}/cancel` — Cancel `draft` or `ordered` purchase.
+- `GET /purchases/summary` — Operational purchase counts, ordered value, received value, and outstanding quantity.
+- `GET /purchases/suppliers/{supplier_id}/history` — Paginated purchase history for a supplier.
+- `POST /purchases` — Create `DRAFT` purchase order (`PO-{YYYY}-{seq:06d}`).
+- `GET /purchases` — List/filter purchases by `status`, `supplier_id`, `purchase_number`, and `order_date` range.
+- `GET /purchases/{purchase_id}` — Purchase order details with items and outstanding quantities.
+- `PATCH /purchases/{purchase_id}` — Update `DRAFT` purchase order and recalculate totals.
+- `POST /purchases/{purchase_id}/order` — Confirm `DRAFT -> ORDERED` transition (does not change stock).
+- `POST /purchases/{purchase_id}/receipts` — Record full or partial stock receipt (requires `Idempotency-Key`).
+- `POST /purchases/{purchase_id}/cancel` — Cancel `DRAFT`, `ORDERED`, or `PARTIALLY_RECEIVED` purchase (preserves already-received stock).
+- `GET /purchases/{purchase_id}/receipts` — List immutable receipts for a purchase.
+- `GET /purchases/{purchase_id}/receipts/{receipt_id}` — Retrieve single receipt details.
 
 ### 2.10 Customers (`/customers`)
 - `GET /customers` — List/search customers (*All roles*).

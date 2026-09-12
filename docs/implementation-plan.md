@@ -24,10 +24,11 @@ This phased roadmap guides the build-out of StockWise from foundation to product
 - **Migration:** Added `697028a6373a_add_categories_suppliers_products_.py` (case-insensitive category name unique index, business-scoped `SKU` unique constraint, partial unique `barcode` index, non-negative check constraints).
 - **Verification:** 33/33 unit & integration tests passing against `stockwise_test_db` (including concurrent stock deductions), Ruff lint/format clean, and 30 OpenAPI paths live.
 
-## Phase 4: Purchasing & Receiving Workflows
-- **Modules:** Purchase Orders (`draft`, `ordered`, `partially_received`, `received`, `cancelled`).
-- **Receiving Engine:** Full and partial receiving with `Idempotency-Key` protection, `InventoryMovement` generation, and status transitions.
-- **Verification:** Integration tests for partial receiving, over-receiving rejection, duplicate receipt idempotency, and purchase cancellation.
+## Phase 4: Purchasing & Receiving Workflows *(Completed)*
+- **Modules Implemented:** Purchase Orders (`DRAFT -> ORDERED -> PARTIALLY_RECEIVED -> RECEIVED`, or `CANCELLED`), sequential `PO-{YYYY}-{seq:06d}` and `REC-{YYYY}-{seq:06d}` numbering via locked `BusinessSetting` counters, historical product/cost snapshots on `PurchaseItem`, and immutable `PurchaseReceipt` / `PurchaseReceiptItem` history.
+- **Receiving & Inventory Engine:** Extended `InventoryService.receive_purchase_items` with ascending `product.id` `FOR UPDATE` row locking, perpetual weighted-average cost updates on `Product.purchase_price`, `PURCHASE_RECEIPT` `InventoryMovement` records, and `Idempotency-Key` enforcement.
+- **Cancellation Policy:** Cancelling `DRAFT`, `ORDERED`, or `PARTIALLY_RECEIVED` purchases prevents further receiving while preserving already-received stock in inventory.
+- **Migration & Verification:** Applied `e8a1dd253356_add_purchase_orders_and_purchase_.py`; 36/36 unit & integration tests passing against `stockwise_test_db`, Ruff clean, and 8 purchasing OpenAPI paths live.
 
 ## Phase 5: Sales, Concurrency, Invoicing & Returns
 - **Sales Engine:** Transactional sale creation with `SELECT ... FOR UPDATE` row locking ordered by `product.id`, `Idempotency-Key` enforcement, sequential invoice numbers, and `unit_cost` snapshotting.
