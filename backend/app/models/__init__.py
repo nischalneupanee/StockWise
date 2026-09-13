@@ -12,6 +12,14 @@ from app.models.purchase import (
     PurchaseReceipt,
     PurchaseReceiptItem,
 )
+from app.models.sale import (
+    Payment,
+    Refund,
+    ReturnItem,
+    Sale,
+    SaleItem,
+    SaleReturn,
+)
 from app.models.supplier import Supplier
 from app.models.user import Role, User
 
@@ -24,13 +32,19 @@ __all__ = [
     "IdempotencyRecord",
     "InventoryMovement",
     "PasswordResetToken",
+    "Payment",
     "Product",
     "Purchase",
     "PurchaseItem",
     "PurchaseReceipt",
     "PurchaseReceiptItem",
     "RefreshToken",
+    "Refund",
+    "ReturnItem",
     "Role",
+    "Sale",
+    "SaleItem",
+    "SaleReturn",
     "Supplier",
     "User",
 ]

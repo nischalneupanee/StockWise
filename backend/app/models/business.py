@@ -65,6 +65,7 @@ class BusinessSetting(UUIDPrimaryKeyMixin, Base):
         CheckConstraint("next_invoice_seq >= 1", name="next_invoice_seq_positive"),
         CheckConstraint("next_purchase_seq >= 1", name="next_purchase_seq_positive"),
         CheckConstraint("next_receipt_seq >= 1", name="next_receipt_seq_positive"),
+        CheckConstraint("next_return_seq >= 1", name="next_return_seq_positive"),
         CheckConstraint(
             "default_low_stock_threshold >= 0",
             name="default_low_stock_threshold_non_negative",
@@ -106,6 +107,9 @@ class BusinessSetting(UUIDPrimaryKeyMixin, Base):
         Integer, nullable=False, server_default="1", default=1
     )
     next_receipt_seq: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="1", default=1
+    )
+    next_return_seq: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="1", default=1
     )
     default_low_stock_threshold: Mapped[int] = mapped_column(

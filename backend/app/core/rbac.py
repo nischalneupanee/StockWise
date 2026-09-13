@@ -34,8 +34,20 @@ class Permission(StrEnum):
     CUSTOMERS_READ = "customers:read"
     CUSTOMERS_CREATE = "customers:create"
     CUSTOMERS_WRITE = "customers:write"
+    SALES_READ = "sales:read"
     SALES_CREATE = "sales:create"
+    SALES_UPDATE = "sales:update"
+    SALES_COMPLETE = "sales:complete"
+    SALES_CANCEL = "sales:cancel"
     SALES_CANCEL_RETURN = "sales:cancel_return"
+    SALES_SUMMARY_READ = "sales:summary:read"
+    PAYMENTS_READ = "payments:read"
+    PAYMENTS_CREATE = "payments:create"
+    RETURNS_READ = "returns:read"
+    RETURNS_CREATE = "returns:create"
+    REFUNDS_READ = "refunds:read"
+    REFUNDS_CREATE = "refunds:create"
+    INVOICES_READ = "invoices:read"
     REPORTS_OPERATIONAL = "reports:operational"
     REPORTS_FINANCIAL = "reports:financial"
 
@@ -70,8 +82,20 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.CUSTOMERS_READ,
             Permission.CUSTOMERS_CREATE,
             Permission.CUSTOMERS_WRITE,
+            Permission.SALES_READ,
             Permission.SALES_CREATE,
+            Permission.SALES_UPDATE,
+            Permission.SALES_COMPLETE,
+            Permission.SALES_CANCEL,
             Permission.SALES_CANCEL_RETURN,
+            Permission.SALES_SUMMARY_READ,
+            Permission.PAYMENTS_READ,
+            Permission.PAYMENTS_CREATE,
+            Permission.RETURNS_READ,
+            Permission.RETURNS_CREATE,
+            Permission.REFUNDS_READ,
+            Permission.REFUNDS_CREATE,
+            Permission.INVOICES_READ,
             Permission.REPORTS_OPERATIONAL,
             Permission.REPORTS_FINANCIAL,
         }
@@ -83,7 +107,13 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.INVENTORY_READ,
             Permission.CUSTOMERS_READ,
             Permission.CUSTOMERS_CREATE,
+            Permission.SALES_READ,
             Permission.SALES_CREATE,
+            Permission.SALES_UPDATE,
+            Permission.SALES_COMPLETE,
+            Permission.PAYMENTS_READ,
+            Permission.PAYMENTS_CREATE,
+            Permission.INVOICES_READ,
         }
     ),
 }
