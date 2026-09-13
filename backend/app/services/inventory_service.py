@@ -367,6 +367,244 @@ async def receive_purchase_items(
     return movements
 
 
+async def deduct_stock_for_sale(
+    db: AsyncSession,
+    actor: User,
+    *,
+    sale_id: uuid.UUID,
+    reason: str,
+    items: list[tuple[uuid.UUID, int]],
+    idempotency_key: str | None = None,
+) -> dict[uuid.UUID, Decimal]:
+    """Atomically lock products in ascending ID order, verify stock, deduct, and log SALE movements.
+
+    Returns a mapping of product_id -> unit_cost_snapshot (product.purchase_price at sale time).
+    Caller owns the outer transaction.
+    """
+    if not items:
+        return {}
+
+    sorted_items = sorted(items, key=lambda entry: entry[0])
+    product_ids = [entry[0] for entry in sorted_items]
+
+    locked_rows = (
+        await db.execute(
+            select(Product)
+            .where(
+                Product.id.in_(product_ids),
+                Product.business_id == actor.business_id,
+            )
+            .order_by(Product.id.asc())
+            .with_for_update()
+        )
+    ).scalars().all()
+    products_by_id = {p.id: p for p in locked_rows}
+
+    cost_snapshots: dict[uuid.UUID, Decimal] = {}
+    for product_id, qty in sorted_items:
+        product = products_by_id.get(product_id)
+        if product is None:
+            raise NotFoundError(
+                message=f"Product '{product_id}' not found.",
+                code="PRODUCT_NOT_FOUND",
+            )
+        if product.status != str(EntityStatus.ACTIVE):
+            raise StockWiseError(
+                message=f"Product '{product.sku}' is archived and cannot be sold.",
+                code="PRODUCT_ARCHIVED",
+                status_code=400,
+            )
+        if qty <= 0:
+            raise StockWiseError(
+                message="Sale quantity must be positive.",
+                code="INVALID_QUANTITY",
+                status_code=400,
+            )
+        if product.current_stock < qty:
+            raise ConflictError(
+                message=(
+                    f"Insufficient stock for SKU '{product.sku}'. "
+                    f"Available: {product.current_stock}, Requested: {qty}."
+                ),
+                code="INSUFFICIENT_STOCK",
+                details={
+                    "product_id": str(product.id),
+                    "sku": product.sku,
+                    "available": product.current_stock,
+                    "requested": qty,
+                },
+            )
+
+    for product_id, qty in sorted_items:
+        product = products_by_id[product_id]
+        prev_qty = product.current_stock
+        new_qty = prev_qty - qty
+        unit_cost = product.purchase_price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        product.current_stock = new_qty
+        cost_snapshots[product.id] = unit_cost
+
+        db.add(
+            InventoryMovement(
+                business_id=actor.business_id,
+                product_id=product.id,
+                movement_type=str(MovementType.SALE),
+                quantity_change=-qty,
+                previous_quantity=prev_qty,
+                new_quantity=new_qty,
+                unit_cost_snapshot=unit_cost,
+                reference_type="sale",
+                reference_id=sale_id,
+                reason=reason,
+                actor_id=actor.id,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    await db.flush()
+    return cost_snapshots
+
+
+async def restore_stock_for_sale_reversal(
+    db: AsyncSession,
+    actor: User,
+    *,
+    sale_id: uuid.UUID,
+    reason: str,
+    items: list[tuple[uuid.UUID, int, Decimal]],
+    idempotency_key: str | None = None,
+) -> list[InventoryMovement]:
+    """Atomically restore stock for a cancelled sale (SALE_REVERSAL)."""
+    if not items:
+        return []
+
+    sorted_items = sorted(items, key=lambda entry: entry[0])
+    product_ids = [entry[0] for entry in sorted_items]
+
+    locked_rows = (
+        await db.execute(
+            select(Product)
+            .where(
+                Product.id.in_(product_ids),
+                Product.business_id == actor.business_id,
+            )
+            .order_by(Product.id.asc())
+            .with_for_update()
+        )
+    ).scalars().all()
+    products_by_id = {p.id: p for p in locked_rows}
+
+    movements: list[InventoryMovement] = []
+    for product_id, qty, unit_cost_snapshot in sorted_items:
+        product = products_by_id.get(product_id)
+        if product is None:
+            raise NotFoundError(
+                message=f"Product '{product_id}' not found.",
+                code="PRODUCT_NOT_FOUND",
+            )
+        prev_qty = product.current_stock
+        new_qty = prev_qty + qty
+        product.current_stock = new_qty
+
+        mov = InventoryMovement(
+            business_id=actor.business_id,
+            product_id=product.id,
+            movement_type=str(MovementType.SALE_REVERSAL),
+            quantity_change=qty,
+            previous_quantity=prev_qty,
+            new_quantity=new_qty,
+            unit_cost_snapshot=unit_cost_snapshot.quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            ),
+            reference_type="sale_cancellation",
+            reference_id=sale_id,
+            reason=reason,
+            actor_id=actor.id,
+            idempotency_key=idempotency_key,
+        )
+        db.add(mov)
+        movements.append(mov)
+
+    await db.flush()
+    return movements
+
+
+async def restock_returned_items(
+    db: AsyncSession,
+    actor: User,
+    *,
+    return_id: uuid.UUID,
+    reason: str,
+    items: list[tuple[uuid.UUID, int, Decimal]],
+    idempotency_key: str | None = None,
+) -> list[InventoryMovement]:
+    """Atomically restock eligible returned items (SALE_RETURN) using original cost snapshots."""
+    if not items:
+        return []
+
+    sorted_items = sorted(items, key=lambda entry: entry[0])
+    product_ids = [entry[0] for entry in sorted_items]
+
+    locked_rows = (
+        await db.execute(
+            select(Product)
+            .where(
+                Product.id.in_(product_ids),
+                Product.business_id == actor.business_id,
+            )
+            .order_by(Product.id.asc())
+            .with_for_update()
+        )
+    ).scalars().all()
+    products_by_id = {p.id: p for p in locked_rows}
+
+    movements: list[InventoryMovement] = []
+    for product_id, qty, original_unit_cost in sorted_items:
+        product = products_by_id.get(product_id)
+        if product is None:
+            raise NotFoundError(
+                message=f"Product '{product_id}' not found.",
+                code="PRODUCT_NOT_FOUND",
+            )
+        prev_qty = product.current_stock
+        new_qty = prev_qty + qty
+
+        if prev_qty == 0:
+            product.purchase_price = original_unit_cost.quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        else:
+            total_val = (Decimal(prev_qty) * product.purchase_price) + (
+                Decimal(qty) * original_unit_cost
+            )
+            product.purchase_price = (total_val / Decimal(new_qty)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+
+        product.current_stock = new_qty
+
+        mov = InventoryMovement(
+            business_id=actor.business_id,
+            product_id=product.id,
+            movement_type=str(MovementType.SALE_RETURN),
+            quantity_change=qty,
+            previous_quantity=prev_qty,
+            new_quantity=new_qty,
+            unit_cost_snapshot=original_unit_cost.quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            ),
+            reference_type="sale_return",
+            reference_id=return_id,
+            reason=reason,
+            actor_id=actor.id,
+            idempotency_key=idempotency_key,
+        )
+        db.add(mov)
+        movements.append(mov)
+
+    await db.flush()
+    return movements
+
+
 async def list_inventory_overview(
     db: AsyncSession,
     business_id: uuid.UUID,
