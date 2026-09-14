@@ -388,16 +388,20 @@ async def deduct_stock_for_sale(
     product_ids = [entry[0] for entry in sorted_items]
 
     locked_rows = (
-        await db.execute(
-            select(Product)
-            .where(
-                Product.id.in_(product_ids),
-                Product.business_id == actor.business_id,
+        (
+            await db.execute(
+                select(Product)
+                .where(
+                    Product.id.in_(product_ids),
+                    Product.business_id == actor.business_id,
+                )
+                .order_by(Product.id.asc())
+                .with_for_update()
             )
-            .order_by(Product.id.asc())
-            .with_for_update()
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     products_by_id = {p.id: p for p in locked_rows}
 
     cost_snapshots: dict[uuid.UUID, Decimal] = {}
@@ -481,16 +485,20 @@ async def restore_stock_for_sale_reversal(
     product_ids = [entry[0] for entry in sorted_items]
 
     locked_rows = (
-        await db.execute(
-            select(Product)
-            .where(
-                Product.id.in_(product_ids),
-                Product.business_id == actor.business_id,
+        (
+            await db.execute(
+                select(Product)
+                .where(
+                    Product.id.in_(product_ids),
+                    Product.business_id == actor.business_id,
+                )
+                .order_by(Product.id.asc())
+                .with_for_update()
             )
-            .order_by(Product.id.asc())
-            .with_for_update()
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     products_by_id = {p.id: p for p in locked_rows}
 
     movements: list[InventoryMovement] = []
@@ -512,9 +520,7 @@ async def restore_stock_for_sale_reversal(
             quantity_change=qty,
             previous_quantity=prev_qty,
             new_quantity=new_qty,
-            unit_cost_snapshot=unit_cost_snapshot.quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            ),
+            unit_cost_snapshot=unit_cost_snapshot.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
             reference_type="sale_cancellation",
             reference_id=sale_id,
             reason=reason,
@@ -545,16 +551,20 @@ async def restock_returned_items(
     product_ids = [entry[0] for entry in sorted_items]
 
     locked_rows = (
-        await db.execute(
-            select(Product)
-            .where(
-                Product.id.in_(product_ids),
-                Product.business_id == actor.business_id,
+        (
+            await db.execute(
+                select(Product)
+                .where(
+                    Product.id.in_(product_ids),
+                    Product.business_id == actor.business_id,
+                )
+                .order_by(Product.id.asc())
+                .with_for_update()
             )
-            .order_by(Product.id.asc())
-            .with_for_update()
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     products_by_id = {p.id: p for p in locked_rows}
 
     movements: list[InventoryMovement] = []
@@ -589,9 +599,7 @@ async def restock_returned_items(
             quantity_change=qty,
             previous_quantity=prev_qty,
             new_quantity=new_qty,
-            unit_cost_snapshot=original_unit_cost.quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            ),
+            unit_cost_snapshot=original_unit_cost.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
             reference_type="sale_return",
             reference_id=return_id,
             reason=reason,

@@ -183,9 +183,7 @@ async def _validate_customer(
         return None
     customer = (
         await db.execute(
-            select(Customer).where(
-                Customer.id == customer_id, Customer.business_id == business_id
-            )
+            select(Customer).where(Customer.id == customer_id, Customer.business_id == business_id)
         )
     ).scalar_one_or_none()
     if customer is None:
@@ -217,12 +215,16 @@ async def _build_sale_items(
         product_ids.append(req.product_id)
 
     products = (
-        await db.execute(
-            select(Product).where(
-                Product.id.in_(product_ids), Product.business_id == business_id
+        (
+            await db.execute(
+                select(Product).where(
+                    Product.id.in_(product_ids), Product.business_id == business_id
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     products_by_id = {p.id: p for p in products}
 
     built_items: list[SaleItem] = []
@@ -242,9 +244,7 @@ async def _build_sale_items(
                 status_code=400,
             )
 
-        unit_price = _money(
-            req.unit_price if req.unit_price is not None else product.selling_price
-        )
+        unit_price = _money(req.unit_price if req.unit_price is not None else product.selling_price)
         line_subtotal = _money(Decimal(req.quantity) * unit_price)
         line_discount = _money(req.discount_amount)
         if line_discount > line_subtotal:
@@ -305,9 +305,7 @@ async def create_draft_sale(
     ).scalar_one()
 
     items, subtotal = await _build_sale_items(db, actor.business_id, payload.items)
-    tax_rate = (
-        payload.tax_rate if payload.tax_rate is not None else settings_row.default_tax_rate
-    )
+    tax_rate = payload.tax_rate if payload.tax_rate is not None else settings_row.default_tax_rate
     discount = _money(payload.discount_amount)
     tax_amount, grand_total = _compute_sale_totals(subtotal, discount, tax_rate)
 
@@ -343,9 +341,7 @@ async def create_draft_sale(
     return await get_sale(db, actor.business_id, sale.id)
 
 
-async def get_sale(
-    db: AsyncSession, business_id: uuid.UUID, sale_id: uuid.UUID
-) -> SaleResponse:
+async def get_sale(db: AsyncSession, business_id: uuid.UUID, sale_id: uuid.UUID) -> SaleResponse:
     stmt = (
         select(Sale)
         .options(selectinload(Sale.customer), selectinload(Sale.items))
@@ -375,9 +371,7 @@ async def list_sales(
     filters = [Sale.business_id == business_id]
     if search:
         pattern = f"%{search.strip()}%"
-        filters.append(
-            or_(Sale.invoice_number.ilike(pattern), Customer.name.ilike(pattern))
-        )
+        filters.append(or_(Sale.invoice_number.ilike(pattern), Customer.name.ilike(pattern)))
     if status_filter is not None:
         filters.append(Sale.status == str(status_filter))
     if payment_status_filter is not None:
@@ -479,9 +473,7 @@ async def update_draft_sale(
         sale.notes = payload.notes
 
     if payload.items is not None:
-        new_items, new_subtotal = await _build_sale_items(
-            db, actor.business_id, payload.items
-        )
+        new_items, new_subtotal = await _build_sale_items(db, actor.business_id, payload.items)
         sale.items.clear()
         await db.flush()
         sale.items.extend(new_items)
@@ -637,6 +629,8 @@ async def complete_sale(
         metadata={"invoice_number": invoice_number, "grand_total": str(sale.grand_total)},
     )
 
+    await db.flush()
+    await db.refresh(sale, attribute_names=["updated_at"])
     response_obj = _to_sale_response(sale)
     db.add(
         IdempotencyRecord(
@@ -757,19 +751,21 @@ async def list_payments(
     db: AsyncSession, business_id: uuid.UUID, sale_id: uuid.UUID
 ) -> list[PaymentResponse]:
     sale = (
-        await db.execute(
-            select(Sale.id).where(Sale.id == sale_id, Sale.business_id == business_id)
-        )
+        await db.execute(select(Sale.id).where(Sale.id == sale_id, Sale.business_id == business_id))
     ).scalar_one_or_none()
     if sale is None:
         raise NotFoundError(message="Sale not found.", code="SALE_NOT_FOUND")
     rows = (
-        await db.execute(
-            select(Payment)
-            .where(Payment.sale_id == sale_id, Payment.business_id == business_id)
-            .order_by(Payment.paid_at.asc())
+        (
+            await db.execute(
+                select(Payment)
+                .where(Payment.sale_id == sale_id, Payment.business_id == business_id)
+                .order_by(Payment.paid_at.asc())
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [PaymentResponse.model_validate(p) for p in rows]
 
 
@@ -805,9 +801,7 @@ async def cancel_sale(
         return SaleResponse.model_validate(cached)
 
     if sale.status == str(SaleStatus.CANCELLED):
-        raise ConflictError(
-            message="Sale is already cancelled.", code="SALE_CANCELLED"
-        )
+        raise ConflictError(message="Sale is already cancelled.", code="SALE_CANCELLED")
     if sale.status in {str(SaleStatus.PARTIALLY_RETURNED), str(SaleStatus.RETURNED)}:
         raise ConflictError(
             message="Cannot cancel a sale that already has accepted returns.",
@@ -819,9 +813,7 @@ async def cancel_sale(
             code="SALE_INVALID_STATUS",
         )
 
-    reversal_items = [
-        (item.product_id, item.quantity, item.unit_cost) for item in sale.items
-    ]
+    reversal_items = [(item.product_id, item.quantity, item.unit_cost) for item in sale.items]
     await inventory_service.restore_stock_for_sale_reversal(
         db,
         actor,
@@ -880,6 +872,8 @@ async def cancel_sale(
         },
     )
 
+    await db.flush()
+    await db.refresh(sale, attribute_names=["updated_at"])
     response_obj = _to_sale_response(sale)
     db.add(
         IdempotencyRecord(
@@ -935,26 +929,30 @@ async def create_return(
         )
 
     sale_items = (
-        await db.execute(
-            select(SaleItem)
-            .where(SaleItem.sale_id == sale.id)
-            .order_by(SaleItem.id.asc())
-            .with_for_update()
+        (
+            await db.execute(
+                select(SaleItem)
+                .where(SaleItem.sale_id == sale.id)
+                .order_by(SaleItem.id.asc())
+                .with_for_update()
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     items_by_id = {si.id: si for si in sale_items}
 
     prior_returned_rows = (
         await db.execute(
-            select(ReturnItem.sale_item_id, func.coalesce(func.sum(ReturnItem.quantity_returned), 0))
+            select(
+                ReturnItem.sale_item_id, func.coalesce(func.sum(ReturnItem.quantity_returned), 0)
+            )
             .join(SaleReturn, ReturnItem.return_id == SaleReturn.id)
             .where(SaleReturn.sale_id == sale.id)
             .group_by(ReturnItem.sale_item_id)
         )
     ).all()
-    already_returned: dict[uuid.UUID, int] = {
-        row[0]: int(row[1]) for row in prior_returned_rows
-    }
+    already_returned: dict[uuid.UUID, int] = {row[0]: int(row[1]) for row in prior_returned_rows}
 
     seen_sale_items: set[uuid.UUID] = set()
     return_items_built: list[ReturnItem] = []
@@ -1056,9 +1054,7 @@ async def create_return(
         )
 
     all_returned = all(already_returned.get(si.id, 0) == si.quantity for si in sale_items)
-    sale.status = (
-        str(SaleStatus.RETURNED) if all_returned else str(SaleStatus.PARTIALLY_RETURNED)
-    )
+    sale.status = str(SaleStatus.RETURNED) if all_returned else str(SaleStatus.PARTIALLY_RETURNED)
 
     if payload.issue_refund and total_return_refund > Decimal("0.00"):
         available_to_refund = _money(sale.amount_paid - sale.amount_refunded)
@@ -1137,20 +1133,22 @@ async def list_sale_returns(
     db: AsyncSession, business_id: uuid.UUID, sale_id: uuid.UUID
 ) -> list[ReturnResponse]:
     sale = (
-        await db.execute(
-            select(Sale.id).where(Sale.id == sale_id, Sale.business_id == business_id)
-        )
+        await db.execute(select(Sale.id).where(Sale.id == sale_id, Sale.business_id == business_id))
     ).scalar_one_or_none()
     if sale is None:
         raise NotFoundError(message="Sale not found.", code="SALE_NOT_FOUND")
     rows = (
-        await db.execute(
-            select(SaleReturn)
-            .options(selectinload(SaleReturn.items))
-            .where(SaleReturn.sale_id == sale_id, SaleReturn.business_id == business_id)
-            .order_by(SaleReturn.created_at.desc())
+        (
+            await db.execute(
+                select(SaleReturn)
+                .options(selectinload(SaleReturn.items))
+                .where(SaleReturn.sale_id == sale_id, SaleReturn.business_id == business_id)
+                .order_by(SaleReturn.created_at.desc())
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [_to_return_response(r) for r in rows]
 
 
@@ -1200,15 +1198,16 @@ async def record_refund(
         return RefundResponse.model_validate(cached)
 
     if sale.status == str(SaleStatus.DRAFT):
-        raise ConflictError(
-            message="Cannot refund a draft sale.", code="SALE_INVALID_STATUS"
-        )
+        raise ConflictError(message="Cannot refund a draft sale.", code="SALE_INVALID_STATUS")
 
     refund_amount = _money(payload.amount)
     available_collected = _money(sale.amount_paid - sale.amount_refunded)
     if refund_amount > available_collected:
         raise ConflictError(
-            message=f"Refund ({refund_amount}) exceeds collected refundable amount ({available_collected}).",
+            message=(
+                f"Refund ({refund_amount}) exceeds collected refundable amount "
+                f"({available_collected})."
+            ),
             code="REFUND_EXCEEDS_COLLECTED",
         )
 
@@ -1228,7 +1227,10 @@ async def record_refund(
     remaining_eligible = _money(eligible_ceiling - sale.amount_refunded)
     if refund_amount > remaining_eligible:
         raise ConflictError(
-            message=f"Refund ({refund_amount}) exceeds eligible return/cancellation refund ({remaining_eligible}).",
+            message=(
+                f"Refund ({refund_amount}) exceeds eligible return/cancellation refund "
+                f"({remaining_eligible})."
+            ),
             code="REFUND_EXCEEDS_ELIGIBLE",
         )
 
@@ -1284,19 +1286,21 @@ async def list_refunds(
     db: AsyncSession, business_id: uuid.UUID, sale_id: uuid.UUID
 ) -> list[RefundResponse]:
     sale = (
-        await db.execute(
-            select(Sale.id).where(Sale.id == sale_id, Sale.business_id == business_id)
-        )
+        await db.execute(select(Sale.id).where(Sale.id == sale_id, Sale.business_id == business_id))
     ).scalar_one_or_none()
     if sale is None:
         raise NotFoundError(message="Sale not found.", code="SALE_NOT_FOUND")
     rows = (
-        await db.execute(
-            select(Refund)
-            .where(Refund.sale_id == sale_id, Refund.business_id == business_id)
-            .order_by(Refund.refunded_at.desc())
+        (
+            await db.execute(
+                select(Refund)
+                .where(Refund.sale_id == sale_id, Refund.business_id == business_id)
+                .order_by(Refund.refunded_at.desc())
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [RefundResponse.model_validate(r) for r in rows]
 
 
@@ -1366,9 +1370,7 @@ async def get_sales_summary(
     end_date: date | None = None,
 ) -> SalesSummaryResponse:
     settings_row = (
-        await db.execute(
-            select(BusinessSetting).where(BusinessSetting.business_id == business_id)
-        )
+        await db.execute(select(BusinessSetting).where(BusinessSetting.business_id == business_id))
     ).scalar_one()
     tz = ZoneInfo(settings_row.timezone)
 
@@ -1422,15 +1424,14 @@ async def get_sales_summary(
         )
     if end_date is not None:
         ret_filters.append(
-            SaleReturn.created_at
-            <= datetime.combine(end_date, time.max, tzinfo=tz).astimezone(UTC)
+            SaleReturn.created_at <= datetime.combine(end_date, time.max, tzinfo=tz).astimezone(UTC)
         )
     returned_value = Decimal(
         (
             await db.execute(
-                select(
-                    func.coalesce(func.sum(SaleReturn.refund_amount), Decimal("0.00"))
-                ).where(*ret_filters)
+                select(func.coalesce(func.sum(SaleReturn.refund_amount), Decimal("0.00"))).where(
+                    *ret_filters
+                )
             )
         ).scalar_one()
     )

@@ -74,9 +74,9 @@ async def list_sales(
     customer_id: uuid.UUID | None = Query(default=None),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
-    sort_by: Literal[
-        "created_at", "completed_at", "grand_total", "invoice_number"
-    ] = Query(default="created_at"),
+    sort_by: Literal["created_at", "completed_at", "grand_total", "invoice_number"] = Query(
+        default="created_at"
+    ),
     sort_order: Literal["asc", "desc"] = Query(default="desc"),
     current_user: User = Depends(require_permission(Permission.SALES_READ)),
     db: AsyncSession = Depends(get_db),
@@ -203,9 +203,7 @@ async def get_invoice(
     current_user: User = Depends(require_permission(Permission.INVOICES_READ)),
     db: AsyncSession = Depends(get_db),
 ) -> InvoiceResponse:
-    invoice, _ = await sales_service.get_invoice_data(
-        db, current_user.business_id, sale_id
-    )
+    invoice, _ = await sales_service.get_invoice_data(db, current_user.business_id, sale_id)
     return invoice
 
 
@@ -215,16 +213,12 @@ async def get_invoice_pdf(
     current_user: User = Depends(require_permission(Permission.INVOICES_READ)),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    invoice, tz_name = await sales_service.get_invoice_data(
-        db, current_user.business_id, sale_id
-    )
+    invoice, tz_name = await sales_service.get_invoice_data(db, current_user.business_id, sale_id)
     pdf_bytes = generate_invoice_pdf(invoice, timezone_name=tz_name)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'inline; filename="{invoice.invoice_number}.pdf"'
-        },
+        headers={"Content-Disposition": f'inline; filename="{invoice.invoice_number}.pdf"'},
     )
 
 

@@ -27,9 +27,7 @@ class SaleCreateRequest(BaseModel):
 
     customer_id: uuid.UUID | None = None
     discount_amount: Decimal = Field(default=Decimal("0.00"), ge=Decimal("0.00"))
-    tax_rate: Decimal | None = Field(
-        default=None, ge=Decimal("0.00"), le=Decimal("100.00")
-    )
+    tax_rate: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("100.00"))
     notes: str | None = Field(default=None, max_length=2000)
     items: list[SaleItemCreateRequest] = Field(..., min_length=1)
 
@@ -39,9 +37,7 @@ class SaleUpdateRequest(BaseModel):
 
     customer_id: uuid.UUID | None = None
     discount_amount: Decimal | None = Field(default=None, ge=Decimal("0.00"))
-    tax_rate: Decimal | None = Field(
-        default=None, ge=Decimal("0.00"), le=Decimal("100.00")
-    )
+    tax_rate: Decimal | None = Field(default=None, ge=Decimal("0.00"), le=Decimal("100.00"))
     notes: str | None = Field(default=None, max_length=2000)
     items: list[SaleItemCreateRequest] | None = Field(default=None, min_length=1)
 

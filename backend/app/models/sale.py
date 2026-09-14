@@ -86,9 +86,7 @@ class Sale(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=True,
         index=True,
     )
-    invoice_number: Mapped[str | None] = mapped_column(
-        String(40), nullable=True, index=True
-    )
+    invoice_number: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     status: Mapped[str] = mapped_column(
         String(30),
         nullable=False,
@@ -144,9 +142,7 @@ class Sale(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
     )
-    cancelled_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     customer: Mapped["Customer | None"] = relationship()
@@ -166,7 +162,7 @@ class Sale(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     refunds: Mapped[list["Refund"]] = relationship(
         back_populates="sale",
-        order_by="Refund.created_at.desc()",
+        order_by="Refund.refunded_at.desc()",
     )
 
 
@@ -260,9 +256,7 @@ class SaleReturn(UUIDPrimaryKeyMixin, Base):
 
     __tablename__ = "returns"
     __table_args__ = (
-        UniqueConstraint(
-            "business_id", "return_number", name="uq_returns_business_number"
-        ),
+        UniqueConstraint("business_id", "return_number", name="uq_returns_business_number"),
         CheckConstraint("refund_amount >= 0", name="refund_amount_non_negative"),
     )
 
