@@ -22,13 +22,13 @@ def _normalize_phone(value: str | None) -> str | None:
     cleaned = _normalize_optional_text(value)
     if cleaned is None:
         return None
-    collapsed = re.sub(r"\s+", " ", cleaned)
-    if not _PHONE_ALLOWED_RE.match(collapsed):
+    if not _PHONE_ALLOWED_RE.match(cleaned):
         raise ValueError("Phone number contains invalid characters.")
-    digits = re.sub(r"\D", "", collapsed)
+    digits = re.sub(r"\D", "", cleaned)
     if len(digits) < 6 or len(digits) > 15:
         raise ValueError("Phone number must contain between 6 and 15 digits.")
-    return collapsed
+    has_plus = cleaned.startswith("+")
+    return f"+{digits}" if has_plus else digits
 
 
 class CustomerCreateRequest(BaseModel):

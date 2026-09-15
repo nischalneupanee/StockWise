@@ -50,10 +50,10 @@ async def test_customer_crud_duplicates_walkin_protection_and_isolation(
     assert c1.status_code == 201
     c1_data = c1.json()
     assert c1_data["email"] == "ramesh@example.com"
-    assert c1_data["phone"] == "+977 9801234567"
+    assert c1_data["phone"] == "+9779801234567"
     assert c1_data["status"] == "active"
 
-    # Duplicate email or phone rejected (409)
+    # Duplicate email or differently formatted phone rejected (409)
     dup_email = await client.post(
         "/api/v1/customers",
         headers=headers,
@@ -65,7 +65,7 @@ async def test_customer_crud_duplicates_walkin_protection_and_isolation(
     dup_phone = await client.post(
         "/api/v1/customers",
         headers=headers,
-        json={"name": "Another 2", "phone": "+977 9801234567"},
+        json={"name": "Another 2", "phone": "+977-980-123-4567"},
     )
     assert dup_phone.status_code == 409
     assert dup_phone.json()["error"]["code"] == "CUSTOMER_PHONE_EXISTS"
@@ -289,3 +289,23 @@ async def test_customer_sales_integration_history_stats_and_rbac(client: AsyncCl
     hist_after = await client.get(f"/api/v1/customers/{cust_id}/history", headers=headers)
     assert hist_after.status_code == 200
     assert hist_after.json()["recent_sales"]["total"] == 1
+
+    # Walk-in Customer (customer_id=None on sale) appears in Walk-in Customer history
+    walkin_draft = await client.post(
+        "/api/v1/sales",
+        headers=headers,
+        json={"customer_id": None, "items": [{"product_id": prod_id, "quantity": 1}]},
+    )
+    assert walkin_draft.status_code == 201
+    walkin_comp = await client.post(
+        f"/api/v1/sales/{walkin_draft.json()['id']}/complete",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        json={},
+    )
+    assert walkin_comp.status_code == 200
+
+    walkin_list = await client.get("/api/v1/customers?search=Walk-in", headers=headers)
+    walkin_id = walkin_list.json()["items"][0]["id"]
+    walkin_hist = await client.get(f"/api/v1/customers/{walkin_id}/history", headers=headers)
+    assert walkin_hist.status_code == 200
+    assert walkin_hist.json()["statistics"]["total_completed_sales"] == 1

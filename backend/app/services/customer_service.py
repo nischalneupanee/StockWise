@@ -68,7 +68,7 @@ async def _check_duplicate_contact(
     if phone is not None:
         stmt = select(Customer.id).where(
             Customer.business_id == business_id,
-            Customer.phone == phone,
+            func.regexp_replace(Customer.phone, r"[\s().-]", "", "g") == phone,
         )
         if exclude_id is not None:
             stmt = stmt.where(Customer.id != exclude_id)
@@ -294,6 +294,11 @@ async def get_customer_history(
     page_size: int = 20,
 ) -> CustomerHistoryResponse:
     customer = await get_customer(db, business_id, customer_id)
+    customer_sale_filter = (
+        or_(Sale.customer_id == customer.id, Sale.customer_id.is_(None))
+        if customer.is_walk_in
+        else (Sale.customer_id == customer.id)
+    )
 
     # 1. Completed sales aggregates (excludes DRAFT and CANCELLED)
     sales_agg = (
@@ -304,7 +309,7 @@ async def get_customer_history(
                 func.max(Sale.completed_at),
             ).where(
                 Sale.business_id == business_id,
-                Sale.customer_id == customer.id,
+                customer_sale_filter,
                 Sale.status.in_(_COMPLETED_SALE_STATUSES),
             )
         )
@@ -320,7 +325,7 @@ async def get_customer_history(
             .join(Sale, SaleReturn.sale_id == Sale.id)
             .where(
                 Sale.business_id == business_id,
-                Sale.customer_id == customer.id,
+                customer_sale_filter,
                 Sale.status.in_(_COMPLETED_SALE_STATUSES),
                 SaleReturn.status == str(ReturnStatus.ACCEPTED),
             )
@@ -343,7 +348,7 @@ async def get_customer_history(
             .join(Sale, Payment.sale_id == Sale.id)
             .where(
                 Sale.business_id == business_id,
-                Sale.customer_id == customer.id,
+                customer_sale_filter,
                 Sale.status.in_(_COMPLETED_SALE_STATUSES),
             )
         )
@@ -356,7 +361,7 @@ async def get_customer_history(
             .join(Sale, Refund.sale_id == Sale.id)
             .where(
                 Sale.business_id == business_id,
-                Sale.customer_id == customer.id,
+                customer_sale_filter,
                 Sale.status.in_(_COMPLETED_SALE_STATUSES),
                 Refund.status == str(RefundStatus.COMPLETED),
             )
@@ -378,7 +383,7 @@ async def get_customer_history(
                 )
             ).where(
                 Sale.business_id == business_id,
-                Sale.customer_id == customer.id,
+                customer_sale_filter,
                 Sale.status.in_(_COMPLETED_SALE_STATUSES),
             )
         )
@@ -388,7 +393,7 @@ async def get_customer_history(
     # 4. Paginated purchase history (all finalized/cancelled sales, excluding DRAFT)
     history_filter = (
         Sale.business_id == business_id,
-        Sale.customer_id == customer.id,
+        customer_sale_filter,
         Sale.status != str(SaleStatus.DRAFT),
     )
     history_total = int(
