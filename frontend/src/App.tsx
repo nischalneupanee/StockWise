@@ -70,12 +70,12 @@ export function AppRoutes() {
 
           <Route element={<ProtectedRoute requiredPermission="purchases:read" />}>
             <Route path="/purchases" element={<PurchasesPage />} />
-            <Route path="/purchases/:id" element={<PurchaseDetailPage />} />
+            <Route path="/purchases/:purchaseId" element={<PurchaseDetailPage />} />
           </Route>
 
           <Route element={<ProtectedRoute requiredPermission="sales:read" />}>
             <Route path="/sales" element={<SalesPage />} />
-            <Route path="/sales/:id" element={<SaleDetailPage />} />
+            <Route path="/sales/:saleId" element={<SaleDetailPage />} />
           </Route>
 
           <Route element={<ProtectedRoute requiredPermission="sales:create" />}>
