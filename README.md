@@ -15,7 +15,8 @@ StockWise is a full-stack Inventory and Sales Management Web Application designe
 - **Phase 3 (Product Catalog, Categories, Suppliers & Inventory Core):** Completed.
 - **Phase 4 (Purchasing & Goods Receiving Workflows):** Completed.
 - **Phase 5 (Sales, Concurrency, Invoicing, Payments, Cancellation & Customer Returns):** Completed.
-- **Next Phase:** Phase 6 — Dashboard, Reports, Notifications & Audit Log Viewer.
+- **Phase 6 (Dashboard Analytics, Reporting & CSV/PDF Exports):** Completed.
+- **Next Phase:** Phase 7 — Frontend Application (React + TypeScript SPA).
 
 ## Local Development Setup (Docker)
 

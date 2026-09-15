@@ -51,11 +51,8 @@
 - `PATCH /employees/{id}` — Update employee profile or role.
 - `PATCH /employees/{id}/status` — Activate or deactivate employee account.
 
-### 2.4 Dashboard (`/dashboard`) — *Authenticated (financial profit hidden for Staff)*
-- `GET /dashboard/summary` — KPIs (sales count, revenue, gross profit, stock value, low/out-of-stock counts, pending purchases, total customers).
-- `GET /dashboard/charts/sales-performance` — Time-series revenue & profit by `range` (`7d`, `30d`, `90d`, `custom`).
-- `GET /dashboard/top-products` — Top-selling products by quantity and revenue.
-- `GET /dashboard/recent-activity` — Recent sales, low-stock alerts, and recent stock movements.
+### 2.4 Dashboard (`/dashboard`)
+- `GET /dashboard/overview` — Business-scoped KPIs (Sales with previous-period comparison, Inventory, Purchasing, Customers, Financial) using `preset` (`today`, `yesterday`, `last_7_days`, `last_30_days`, `this_month`, `previous_month`, `this_year`, `custom`) (*Admin, Manager, Staff*).
 
 ### 2.5 Categories (`/categories`)
 - `GET /categories` — List/search/filter categories (*Admin, Manager, Staff*).
@@ -127,14 +124,13 @@
 - `POST /sales/{sale_id}/refunds` — Record explicit refund (`Idempotency-Key` required; *Admin, Manager*).
 - `GET /sales/{sale_id}/refunds` — List refunds for a sale (*Admin, Manager*).
 
-### 2.12 Reports (`/reports`) — *Admin, Manager*
-- `GET /reports/sales` — Daily, weekly, monthly, or custom range sales report.
-- `GET /reports/gross-profit` — Revenue, COGS, and estimated gross profit breakdown.
-- `GET /reports/products` — Product-level sales performance.
-- `GET /reports/inventory` — Stock valuation & low-stock report.
-- `GET /reports/purchases` — Purchase & supplier spend report.
-- `GET /reports/customers` — Customer purchase summary report.
-- `GET /reports/{report_type}/export` — Export as `format=csv` or `format=pdf`.
+### 2.12 Reports & Exports (`/reports`) — *Admin, Manager*
+- `GET /reports/sales` — Sales analytics with `group_by=day|week|month`, payment method/status breakdowns, top products, category & customer breakdowns.
+- `GET /reports/inventory` — Inventory valuation by category, period movement summary, low/out-of-stock, zero-cost stocked count, and no-movement products.
+- `GET /reports/purchases` — Ordered vs. received vs. outstanding purchase values, supplier breakdown, received by product, and trends.
+- `GET /reports/products` — Best-selling, slow-moving, no-sales-in-period, low-stock, and category performance.
+- `GET /reports/customers` — Top customers, purchase frequency, AOV, outstanding balances, new & returning customer counts.
+- `GET /reports/{sales|inventory|purchases|products|customers}/export` — Stream UTF-8 CSV (formula-injection protected) or ReportLab PDF (`format=csv|pdf`).
 
 ### 2.13 Notifications, Settings & Audit Logs
 - `GET /notifications` — List user/role notifications + unread count (*All roles*).

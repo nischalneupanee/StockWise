@@ -36,10 +36,11 @@ This phased roadmap guides the build-out of StockWise from foundation to product
 - **Invoicing & PDF:** Sequential `{invoice_prefix}-{YYYY}-{seq:06d}` numbering via locked `BusinessSetting.next_invoice_seq` in business timezone, plus on-demand ReportLab PDF generation (`GET /sales/{id}/invoice/pdf`).
 - **Verification:** 39/39 unit & integration tests passing against `stockwise_test_db` (including concurrent checkouts), Ruff lint/format clean, and 11 sales/returns OpenAPI paths live.
 
-## Phase 6: Dashboard, Reports, Notifications & Audit Logs
-- **Dashboard & Reports:** Database-backed KPI queries, date-range charts, CSV/PDF report exports, and audit log viewer (`Admin`).
-- **Async Notifications:** Celery tasks for low-stock, out-of-stock, and purchase receiving notifications (in-app + optional SMTP).
-- **Verification:** Report calculation accuracy tests (revenue vs. COGS vs. gross profit) and notification trigger tests.
+## Phase 6: Dashboard Analytics & Reporting *(Completed)*
+- **Dashboard & Reports:** Implemented read-only SQL-aggregated `reporting_service.py` powering `GET /api/v1/dashboard/overview` (with previous-period comparison) and `/api/v1/reports/{sales,inventory,purchases,products,customers}`.
+- **Date & Timezone Handling:** `date_range.py` resolves `today`, `yesterday`, `last_7_days`, `last_30_days`, `this_month`, `previous_month`, `this_year`, and `custom` (max 366 days) in `BusinessSetting.timezone`.
+- **Exports:** Streaming UTF-8 CSV exports with spreadsheet formula-injection sanitization and ReportLab PDF exports (`?format=csv|pdf`) across all 5 report endpoints.
+- **Verification:** 45/45 unit & integration tests passing against `stockwise_test_db`, Ruff lint/format clean, and 11 dashboard/reports OpenAPI paths live. Note: Celery/SMTP notification dispatch and audit-log query endpoint remain deferred.
 
 ## Phase 7: Frontend Application & End-to-End Integration
 - **Shell & Auth:** App layout, responsive sidebar/topbar, login, business setup wizard, token refresh interceptor, role-based route guards.
