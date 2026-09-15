@@ -291,7 +291,7 @@ export function PurchaseDetailPage() {
             />
           )}
         </CardContent>
-      </Dialog>
+      </Card>
 
       <ConfirmDialog
         open={orderConfirmOpen}
