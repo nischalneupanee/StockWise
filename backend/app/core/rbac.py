@@ -50,6 +50,13 @@ class Permission(StrEnum):
     INVOICES_READ = "invoices:read"
     REPORTS_OPERATIONAL = "reports:operational"
     REPORTS_FINANCIAL = "reports:financial"
+    DASHBOARD_READ = "dashboard:read"
+    REPORTS_SALES_READ = "reports:sales:read"
+    REPORTS_INVENTORY_READ = "reports:inventory:read"
+    REPORTS_PURCHASES_READ = "reports:purchases:read"
+    REPORTS_PRODUCTS_READ = "reports:products:read"
+    REPORTS_CUSTOMERS_READ = "reports:customers:read"
+    REPORTS_EXPORT = "reports:export"
 
 
 ROLE_DESCRIPTIONS: dict[RoleName, str] = {
@@ -98,6 +105,13 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.INVOICES_READ,
             Permission.REPORTS_OPERATIONAL,
             Permission.REPORTS_FINANCIAL,
+            Permission.DASHBOARD_READ,
+            Permission.REPORTS_SALES_READ,
+            Permission.REPORTS_INVENTORY_READ,
+            Permission.REPORTS_PURCHASES_READ,
+            Permission.REPORTS_PRODUCTS_READ,
+            Permission.REPORTS_CUSTOMERS_READ,
+            Permission.REPORTS_EXPORT,
         }
     ),
     RoleName.STAFF: frozenset(
@@ -114,6 +128,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.PAYMENTS_READ,
             Permission.PAYMENTS_CREATE,
             Permission.INVOICES_READ,
+            Permission.DASHBOARD_READ,
         }
     ),
 }
