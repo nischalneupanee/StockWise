@@ -11,6 +11,7 @@ from app.core.logging import configure_logging
 from app.core.redis import close_redis
 from app.db.session import close_db, get_engine
 from app.middleware.error_handler import RequestIdMiddleware, register_exception_handlers
+from app.middleware.security_headers import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +39,13 @@ def create_app() -> FastAPI:
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
         description="StockWise — Inventory & Sales Management Platform API",
-        docs_url=f"{settings.API_V1_PREFIX}/docs",
-        redoc_url=f"{settings.API_V1_PREFIX}/redoc",
-        openapi_url=f"{settings.API_V1_PREFIX}/openapi.json",
+        docs_url=None if settings.is_production else f"{settings.API_V1_PREFIX}/docs",
+        redoc_url=None if settings.is_production else f"{settings.API_V1_PREFIX}/redoc",
+        openapi_url=None if settings.is_production else f"{settings.API_V1_PREFIX}/openapi.json",
         lifespan=lifespan,
     )
 
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
         CORSMiddleware,

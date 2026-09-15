@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import get_settings
+from app.core.redis import get_redis_client
 from app.db.session import get_db
 from app.main import create_app
 
@@ -47,6 +48,21 @@ async def test_engine() -> AsyncGenerator[AsyncEngine, None]:
         else:
             os.environ.pop("DATABASE_URL", None)
         get_settings.cache_clear()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _reset_rate_limits() -> AsyncGenerator[None, None]:
+    """Ensure Redis rate-limit counters do not leak across isolated tests."""
+    redis_client = get_redis_client()
+    if redis_client is not None:
+        keys = await redis_client.keys("ratelimit:*")
+        if keys:
+            await redis_client.delete(*keys)
+    yield
+    if redis_client is not None:
+        keys = await redis_client.keys("ratelimit:*")
+        if keys:
+            await redis_client.delete(*keys)
 
 
 @pytest_asyncio.fixture

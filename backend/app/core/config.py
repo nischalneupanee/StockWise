@@ -32,6 +32,18 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
+    FRONTEND_BASE_URL: str = "http://localhost:5173"
+
+    # Rate Limiting (Redis-backed)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_FAIL_OPEN: bool = True
+    LOGIN_RATE_LIMIT_IP_MAX: int = Field(default=20, ge=1, le=1000)
+    LOGIN_RATE_LIMIT_ACCOUNT_MAX: int = Field(default=10, ge=1, le=500)
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=300, ge=10, le=86400)
+    FORGOT_PASSWORD_RATE_LIMIT_IP_MAX: int = Field(default=10, ge=1, le=500)
+    FORGOT_PASSWORD_RATE_LIMIT_ACCOUNT_MAX: int = Field(default=5, ge=1, le=100)
+    RESET_PASSWORD_RATE_LIMIT_IP_MAX: int = Field(default=10, ge=1, le=500)
+    PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=900, ge=10, le=86400)
 
     # Security & JWT
     JWT_SECRET_KEY: str = Field(..., min_length=16)
@@ -101,6 +113,10 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY must be at least 32 characters in production.")
         if self.APP_ENV == "production" and self.APP_DEBUG:
             raise ValueError("APP_DEBUG must be false in production.")
+        if self.APP_ENV == "production" and "*" in self.BACKEND_CORS_ORIGINS:
+            raise ValueError("Wildcard '*' CORS origin is not permitted in production.")
+        if self.SMTP_ENABLED and not self.SMTP_HOST.strip():
+            raise ValueError("SMTP_HOST must be configured when SMTP_ENABLED is true.")
         return self
 
     @property

@@ -23,6 +23,9 @@
   - `frontend/src/test/purchaseDetail.test.tsx`: Purchase detail loading and partial goods receipt submission.
   - `frontend/src/test/inventory.test.tsx`: Inventory two-step stock adjustment review and submission.
   - `frontend/src/test/reports.test.tsx`: Sales report KPI rendering and CSV export download trigger.
+  - `frontend/src/test/session.test.tsx`: Single-flight refresh deduplication and `X-CSRF-Token` cookie-to-header integration.
+- **Implemented & Verified (Security Hardening — 50 Backend Tests, 8 Frontend Tests Passing):**
+  - `backend/tests/integration/test_security_hardening.py`: Security headers, CSRF validation (missing/mismatched token, invalid `Origin`/`Referer`, valid flow), Redis login & forgot-password rate limiting (`429`), SMTP password reset dispatch & failure (`503`), and production `Settings` validation.
 
 ### 2.1 Authentication & RBAC
 - Initial business registration succeeds once and returns `409 Conflict` on subsequent attempts.

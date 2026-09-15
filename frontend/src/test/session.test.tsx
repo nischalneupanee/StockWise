@@ -3,17 +3,22 @@ import axios from "axios";
 
 import {
   getAccessToken,
+  getCsrfTokenFromCookie,
   refreshSessionSingleFlight,
   setAccessToken,
 } from "@/api/client";
 
-describe("Single-flight session refresh", () => {
+describe("Single-flight session refresh & CSRF integration", () => {
   beforeEach(() => {
     setAccessToken(null);
+    document.cookie = "stockwise_csrf_token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
     vi.restoreAllMocks();
   });
 
-  it("deduplicates concurrent refresh calls into a single HTTP request", async () => {
+  it("deduplicates concurrent refresh calls and sends X-CSRF-Token from cookie", async () => {
+    document.cookie = "stockwise_csrf_token=csrf-abc-123; path=/";
+    expect(getCsrfTokenFromCookie()).toBe("csrf-abc-123");
+
     const postSpy = vi.spyOn(axios, "post").mockResolvedValue({
       data: {
         access_token: "fresh-jwt-token",
@@ -39,6 +44,14 @@ describe("Single-flight session refresh", () => {
     ]);
 
     expect(postSpy).toHaveBeenCalledTimes(1);
+    expect(postSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/auth/refresh"),
+      {},
+      expect.objectContaining({
+        withCredentials: true,
+        headers: { "X-CSRF-Token": "csrf-abc-123" },
+      }),
+    );
     expect(first?.access_token).toBe("fresh-jwt-token");
     expect(second?.access_token).toBe("fresh-jwt-token");
     expect(getAccessToken()).toBe("fresh-jwt-token");

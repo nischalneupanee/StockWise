@@ -1,9 +1,15 @@
-from fastapi import APIRouter, Cookie, Depends, Request, Response, status
+import hmac
+import secrets
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, Cookie, Depends, Header, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.deps import bearer_scheme, get_current_user
+from app.core.exceptions import AuthorizationError
+from app.core.rate_limit import enforce_rate_limit
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -25,6 +31,8 @@ from app.services import auth_service
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 REFRESH_COOKIE_NAME = "stockwise_refresh_token"
+CSRF_COOKIE_NAME = "stockwise_csrf_token"
+CSRF_HEADER_NAME = "X-CSRF-Token"
 
 
 def _set_refresh_cookie(response: Response, raw_refresh: str) -> None:
@@ -38,6 +46,16 @@ def _set_refresh_cookie(response: Response, raw_refresh: str) -> None:
         max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         path=f"{settings.API_V1_PREFIX}/auth",
     )
+    # Readable double-submit CSRF token paired with the HttpOnly refresh cookie
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=secrets.token_urlsafe(32),
+        httponly=False,
+        secure=settings.is_production,
+        samesite="lax",
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+        path="/",
+    )
 
 
 def _clear_refresh_cookie(response: Response) -> None:
@@ -49,6 +67,61 @@ def _clear_refresh_cookie(response: Response) -> None:
         samesite="lax",
         path=f"{settings.API_V1_PREFIX}/auth",
     )
+    response.delete_cookie(
+        key=CSRF_COOKIE_NAME,
+        httponly=False,
+        secure=settings.is_production,
+        samesite="lax",
+        path="/",
+    )
+
+
+def _extract_origin(url_value: str) -> str:
+    parsed = urlparse(url_value)
+    if not parsed.scheme or not parsed.netloc:
+        return ""
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def _verify_cookie_csrf(
+    request: Request,
+    refresh_cookie: str | None,
+    csrf_cookie: str | None,
+    csrf_header: str | None,
+) -> None:
+    """Enforce Origin/Referer + double-submit CSRF token when cookie auth is used."""
+    if not refresh_cookie:
+        return
+
+    settings = get_settings()
+    allowed_origins = set(settings.BACKEND_CORS_ORIGINS)
+    origin = request.headers.get("origin")
+    referer = request.headers.get("referer")
+
+    if origin:
+        if origin not in allowed_origins:
+            raise AuthorizationError(
+                message="Cross-origin request rejected.",
+                code="CSRF_VALIDATION_FAILED",
+            )
+    elif referer:
+        referer_origin = _extract_origin(referer)
+        if not referer_origin or referer_origin not in allowed_origins:
+            raise AuthorizationError(
+                message="Cross-origin referer rejected.",
+                code="CSRF_VALIDATION_FAILED",
+            )
+    elif settings.is_production:
+        raise AuthorizationError(
+            message="Missing Origin or Referer header on cookie-authenticated request.",
+            code="CSRF_VALIDATION_FAILED",
+        )
+
+    if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+        raise AuthorizationError(
+            message="Missing or invalid CSRF token.",
+            code="CSRF_VALIDATION_FAILED",
+        )
 
 
 def _request_meta(request: Request) -> tuple[str | None, str | None]:
@@ -85,7 +158,22 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     """Authenticate credentials and set HttpOnly refresh cookie + return access token."""
+    settings = get_settings()
     request_id, ip_address = _request_meta(request)
+    client_ip = ip_address or "unknown"
+    await enforce_rate_limit(
+        scope="login_ip",
+        identifier=client_ip,
+        limit=settings.LOGIN_RATE_LIMIT_IP_MAX,
+        window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    await enforce_rate_limit(
+        scope="login_account",
+        identifier=payload.email,
+        limit=settings.LOGIN_RATE_LIMIT_ACCOUNT_MAX,
+        window_seconds=settings.LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+        hash_identifier=True,
+    )
     access_token, expires_in, raw_refresh, user_profile = await auth_service.login_user(
         db,
         payload,
@@ -106,9 +194,12 @@ async def refresh(
     response: Response,
     payload: RefreshRequest | None = None,
     refresh_cookie: str | None = Cookie(default=None, alias=REFRESH_COOKIE_NAME),
+    csrf_cookie: str | None = Cookie(default=None, alias=CSRF_COOKIE_NAME),
+    csrf_header: str | None = Header(default=None, alias=CSRF_HEADER_NAME),
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     """Rotate refresh token atomically and issue a new access token."""
+    _verify_cookie_csrf(request, refresh_cookie, csrf_cookie, csrf_header)
     request_id, ip_address = _request_meta(request)
     raw_refresh = refresh_cookie or (payload.refresh_token if payload else None)
     access_token, expires_in, new_refresh, user_profile = await auth_service.refresh_user_session(
@@ -131,10 +222,13 @@ async def logout(
     response: Response,
     payload: RefreshRequest | None = None,
     refresh_cookie: str | None = Cookie(default=None, alias=REFRESH_COOKIE_NAME),
+    csrf_cookie: str | None = Cookie(default=None, alias=CSRF_COOKIE_NAME),
+    csrf_header: str | None = Header(default=None, alias=CSRF_HEADER_NAME),
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponse:
     """Idempotently revoke refresh token and current access token JTI."""
+    _verify_cookie_csrf(request, refresh_cookie, csrf_cookie, csrf_header)
     request_id, ip_address = _request_meta(request)
     raw_refresh = refresh_cookie or (payload.refresh_token if payload else None)
     raw_access = credentials.credentials if credentials else None
@@ -204,7 +298,22 @@ async def forgot_password(
     db: AsyncSession = Depends(get_db),
 ) -> ForgotPasswordResponse:
     """Request a single-use password reset token without leaking account existence."""
+    settings = get_settings()
     request_id, ip_address = _request_meta(request)
+    client_ip = ip_address or "unknown"
+    await enforce_rate_limit(
+        scope="forgot_pwd_ip",
+        identifier=client_ip,
+        limit=settings.FORGOT_PASSWORD_RATE_LIMIT_IP_MAX,
+        window_seconds=settings.PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS,
+    )
+    await enforce_rate_limit(
+        scope="forgot_pwd_account",
+        identifier=payload.email,
+        limit=settings.FORGOT_PASSWORD_RATE_LIMIT_ACCOUNT_MAX,
+        window_seconds=settings.PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS,
+        hash_identifier=True,
+    )
     return await auth_service.request_password_reset(
         db,
         payload.email,
@@ -224,7 +333,15 @@ async def reset_password(
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponse:
     """Complete password reset using a valid single-use reset token."""
+    settings = get_settings()
     request_id, ip_address = _request_meta(request)
+    client_ip = ip_address or "unknown"
+    await enforce_rate_limit(
+        scope="reset_pwd_ip",
+        identifier=client_ip,
+        limit=settings.RESET_PASSWORD_RATE_LIMIT_IP_MAX,
+        window_seconds=settings.PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS,
+    )
     await auth_service.complete_password_reset(
         db,
         payload,

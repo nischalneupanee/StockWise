@@ -95,6 +95,13 @@ npm run build
 npm test
 ```
 
+## Security & Production Configuration
+
+- **CSRF Protection:** Cookie-authenticated endpoints (`POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) enforce `Origin`/`Referer` checks against `BACKEND_CORS_ORIGINS` plus a double-submit `stockwise_csrf_token` cookie / `X-CSRF-Token` header.
+- **Rate Limiting:** Redis-backed throttling protects `/auth/login`, `/auth/forgot-password`, and `/auth/reset-password` (configurable via `LOGIN_RATE_LIMIT_*` and `PASSWORD_RESET_RATE_LIMIT_*` in `.env`).
+- **SMTP Email Delivery:** Set `SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `FRONTEND_BASE_URL` in `.env` (never commit real credentials).
+- **Production Guards:** `APP_ENV=production` requires `APP_DEBUG=false`, a 32+ character non-placeholder `JWT_SECRET_KEY`, and non-wildcard `BACKEND_CORS_ORIGINS`; OpenAPI docs are disabled in production and `SecurityHeadersMiddleware` adds `HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`.
+
 ## Documentation
 
 All architecture, database, API, security, and implementation planning documents are located in `docs/`:

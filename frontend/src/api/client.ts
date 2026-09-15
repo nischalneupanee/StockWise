@@ -17,6 +17,14 @@ export function getAccessToken(): string | null {
   return accessTokenMemory;
 }
 
+export function getCsrfTokenFromCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith("stockwise_csrf_token="));
+  return match ? decodeURIComponent(match.split("=").slice(1).join("=")) : null;
+}
+
 export function registerAuthFailureHandler(handler: () => void): void {
   onUnrecoverableAuthFailure = handler;
 }
@@ -60,16 +68,29 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (accessTokenMemory && config.headers) {
     config.headers.Authorization = `Bearer ${accessTokenMemory}`;
   }
+  if (
+    config.headers &&
+    (config.url?.includes("/auth/refresh") || config.url?.includes("/auth/logout"))
+  ) {
+    const csrfToken = getCsrfTokenFromCookie();
+    if (csrfToken) {
+      config.headers["X-CSRF-Token"] = csrfToken;
+    }
+  }
   return config;
 });
 
 async function refreshSessionSingleFlight(): Promise<TokenResponse | null> {
   if (!refreshSessionPromise) {
+    const csrfToken = getCsrfTokenFromCookie();
     refreshSessionPromise = axios
       .post<TokenResponse>(
         `${API_BASE_URL}/auth/refresh`,
         {},
-        { withCredentials: true },
+        {
+          withCredentials: true,
+          headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+        },
       )
       .then((res) => {
         setAccessToken(res.data.access_token);

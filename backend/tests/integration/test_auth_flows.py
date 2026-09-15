@@ -163,8 +163,11 @@ async def test_login_logout_me_and_token_rotation(
     assert patch_me.json()["full_name"] == "Sita K. Sharma"
     assert patch_me.json()["role"] == "admin"
 
-    # Valid refresh rotates token
-    refresh_res = await client.post("/api/v1/auth/refresh")
+    # Valid refresh rotates token (with CSRF header matching cookie)
+    refresh_res = await client.post(
+        "/api/v1/auth/refresh",
+        headers={"X-CSRF-Token": client.cookies.get("stockwise_csrf_token", "")},
+    )
     assert refresh_res.status_code == 200
     raw_refresh_2 = client.cookies["stockwise_refresh_token"]
     assert raw_refresh_2 != raw_refresh_1
@@ -191,10 +194,18 @@ async def test_login_logout_me_and_token_rotation(
         "/api/v1/auth/login",
         json={"email": "sita@himalayan.example.com", "password": "SecurePassword123!"},
     )
-    access_token_3 = (await client.post("/api/v1/auth/refresh")).json()["access_token"]
+    access_token_3 = (
+        await client.post(
+            "/api/v1/auth/refresh",
+            headers={"X-CSRF-Token": client.cookies.get("stockwise_csrf_token", "")},
+        )
+    ).json()["access_token"]
     logout_res = await client.post(
         "/api/v1/auth/logout",
-        headers={"Authorization": f"Bearer {access_token_3}"},
+        headers={
+            "Authorization": f"Bearer {access_token_3}",
+            "X-CSRF-Token": client.cookies.get("stockwise_csrf_token", ""),
+        },
     )
     assert logout_res.status_code == 200
 

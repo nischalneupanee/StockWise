@@ -23,9 +23,21 @@
 - `get_current_user` checks Redis for `revoked_jti:{jti}` on every authenticated request, ensuring logout takes effect immediately.
 
 ### 1.4 Rate Limiting
-- Redis-backed sliding-window rate limiting on sensitive endpoints:
-  - `POST /auth/login`: max 10 attempts / minute per IP + email.
-  - `POST /auth/forgot-password`: max 5 requests / 15 minutes per IP.
+- Redis-backed fixed-window rate limiting (`app/core/rate_limit.py`) using SHA-256 hashed account identifiers (no plaintext emails or passwords stored in Redis keys) and configurable thresholds:
+  - `POST /api/v1/auth/login`: `LOGIN_RATE_LIMIT_IP_MAX` (default 20) per IP and `LOGIN_RATE_LIMIT_ACCOUNT_MAX` (default 10) per account hash within `LOGIN_RATE_LIMIT_WINDOW_SECONDS` (default 300s).
+  - `POST /api/v1/auth/forgot-password`: `FORGOT_PASSWORD_RATE_LIMIT_IP_MAX` (default 10) per IP and `FORGOT_PASSWORD_RATE_LIMIT_ACCOUNT_MAX` (default 5) per account hash within `PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS` (default 900s).
+  - `POST /api/v1/auth/reset-password`: `RESET_PASSWORD_RATE_LIMIT_IP_MAX` (default 10) per IP within `PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS` (default 900s).
+  - Exceeded limits return `429 RATE_LIMIT_EXCEEDED` with a `Retry-After` header without leaking account existence. `RATE_LIMIT_FAIL_OPEN` controls behavior if Redis is unreachable.
+
+### 1.5 CSRF Defense for Cookie-Authenticated Endpoints
+- `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout` are the only endpoints that read the HttpOnly `stockwise_refresh_token` cookie.
+- When `stockwise_refresh_token` is present, `_verify_cookie_csrf` enforces:
+  1. **Origin / Referer validation** against `BACKEND_CORS_ORIGINS` (and rejects requests missing both `Origin` and `Referer` when `APP_ENV=production`).
+  2. **Double-submit CSRF token validation**: `/auth/login` and `/auth/refresh` set a readable `stockwise_csrf_token` cookie (`SameSite=Lax`, `Secure` in production), and Axios attaches `X-CSRF-Token` on `/auth/refresh` and `/auth/logout` requests.
+
+### 1.6 Password Reset & SMTP Delivery
+- When `SMTP_ENABLED=true`, `send_password_reset_email` dispatches reset instructions via `app/services/email_service.py` (or Celery task `stockwise.send_email` when `CELERY_ENABLED=true`), suppresses `dev_reset_token`, and returns `503 EMAIL_DELIVERY_FAILED` if SMTP dispatch fails.
+- When `SMTP_ENABLED=false` in `development`, `dev_reset_token` is returned for local testing; in `production`, `dev_reset_token` is always `null`.
 
 ---
 

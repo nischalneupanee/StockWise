@@ -146,6 +146,7 @@ async def test_employee_crud_safeguards_and_rbac(
     assert deact_staff.status_code == 200
     assert deact_staff.json()["is_active"] is False
 
+    client.cookies.clear()
     assert (
         await client.post("/api/v1/auth/refresh", json={"refresh_token": staff_refresh})
     ).status_code == 401

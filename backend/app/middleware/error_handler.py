@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
-from app.core.exceptions import StockWiseError
+from app.core.exceptions import RateLimitError, StockWiseError
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +32,12 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StockWiseError)
     async def stockwise_error_handler(request: Request, exc: StockWiseError) -> JSONResponse:
+        headers: dict[str, str] = {}
+        if isinstance(exc, RateLimitError):
+            headers["Retry-After"] = str(exc.retry_after)
         return JSONResponse(
             status_code=exc.status_code,
+            headers=headers,
             content={
                 "error": {
                     "code": exc.code,

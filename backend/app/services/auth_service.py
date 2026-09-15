@@ -36,6 +36,7 @@ from app.schemas.auth import (
     UserProfileResponse,
 )
 from app.services.audit_service import record_audit_event
+from app.services.email_service import send_password_reset_email
 
 logger = logging.getLogger(__name__)
 
@@ -522,7 +523,13 @@ async def request_password_reset(
         )
         await db.commit()
 
-        if settings.is_development:
+        if settings.SMTP_ENABLED:
+            await send_password_reset_email(
+                recipient=user.email,
+                raw_reset_token=raw_reset_token,
+                expires_minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES,
+            )
+        elif settings.is_development:
             dev_token = raw_reset_token
 
     return ForgotPasswordResponse(
