@@ -79,6 +79,18 @@
 - `GET /inventory/movements/{movement_id}` — Single movement record (*Admin, Manager*).
 - `POST /inventory/adjustments` — Atomic `INCREASE` / `DECREASE` / `SET` adjustment with `Idempotency-Key` support (*Admin, Manager*).
 
+### 2.7b Inventory Planning & Replenishment (`/inventory-planning`) — *Admin, Manager*
+- `GET /inventory-planning/overview` — Overview KPIs, health distribution, ABC distribution, and planning defaults.
+- `GET /inventory-planning/recommendations` — Filterable/paginated replenishment recommendations.
+- `GET /inventory-planning/demand-analysis` — Daily net demand trend and top-moving products.
+- `GET /inventory-planning/abc-analysis` — Deterministic Pareto ABC classification (`A` ~80%, `B` ~15%, `C` ~5%).
+- `GET /inventory-planning/slow-moving` — Slow-moving & never-sold inventory valuation.
+- `GET /inventory-planning/products/{product_id}/explanation` — Step-by-step formulas and assumptions for a product.
+- `PATCH /inventory-planning/products/{product_id}/config` — Configure `preferred_supplier_id`, `lead_time_days`, and `safety_stock`.
+- `GET /inventory-planning/settings` & `PATCH /inventory-planning/settings` — Configure business-wide lead time, review period, safety stock days, and slow-moving threshold.
+- `POST /inventory-planning/draft-purchases` — Group selected recommendations by supplier into `DRAFT` purchase orders.
+- `GET /inventory-planning/export` — Formula-safe UTF-8 CSV export (`report=recommendations|abc|slow_moving`).
+
 ### 2.8 Suppliers (`/suppliers`) — *Admin, Manager*
 - `GET /suppliers` — List/search (`name`, `contact_person`, `email`, `phone`), filter by `status`, sort, and paginate.
 - `POST /suppliers` — Create supplier.
@@ -99,6 +111,19 @@
 - `POST /purchases/{purchase_id}/cancel` — Cancel `DRAFT`, `ORDERED`, or `PARTIALLY_RECEIVED` purchase (preserves already-received stock).
 - `GET /purchases/{purchase_id}/receipts` — List immutable receipts for a purchase.
 - `GET /purchases/{purchase_id}/receipts/{receipt_id}` — Retrieve single receipt details.
+- `GET /purchases/{purchase_id}/financial-summary` — Derived payable status (`UNPAID | PARTIALLY_PAID | PAID`), received value, accepted credits, allocated payments, and per-item returnable quantities (*Admin, Manager*).
+
+### 2.9b Supplier Finance (`/suppliers`, `/supplier-payments`, `/supplier-returns`) — *Admin, Manager*
+- `GET /suppliers/{supplier_id}/financial-summary` — Received purchase value, accepted/pending credits, payments made, and outstanding payable.
+- `GET /suppliers/{supplier_id}/statement` — Chronological operational payable ledger with date filters, running balance, and pagination.
+- `GET /suppliers/{supplier_id}/statement/export` — Stream formula-safe UTF-8 CSV or landscape A4 ReportLab PDF (`format=csv|pdf`) with `start_date`/`end_date` filters (*Admin, Manager*).
+- `POST /supplier-payments` — Record & allocate supplier payment across received purchases (`Idempotency-Key` required).
+- `GET /supplier-payments` & `GET /supplier-payments/{payment_id}` — List and retrieve supplier payments + allocations.
+- `POST /supplier-payments/{payment_id}/reverse` — Reverse a posted payment with reason (`Idempotency-Key` required).
+- `POST /supplier-returns`, `GET /supplier-returns`, `GET /supplier-returns/{return_id}`, `PATCH /supplier-returns/{return_id}` — Create, list, inspect, and edit `DRAFT` supplier returns.
+- `POST /supplier-returns/{return_id}/complete` — Complete return, deduct stock via `InventoryService` (`SUPPLIER_RETURN`), and set `PENDING_CONFIRMATION` credit (`Idempotency-Key` required).
+- `POST /supplier-returns/{return_id}/cancel` — Cancel `DRAFT` return.
+- `POST /supplier-returns/{return_id}/credit-decision` — Confirm full (`CONFIRMED`), partial (`PARTIALLY_ACCEPTED`), or rejected (`REJECTED`) supplier credit.
 
 ### 2.10 Customers (`/customers`)
 - `GET /customers` — List/search customers (*All roles*).
@@ -133,8 +158,13 @@
 - `GET /reports/{sales|inventory|purchases|products|customers}/export` — Stream UTF-8 CSV (formula-injection protected) or ReportLab PDF (`format=csv|pdf`).
 
 ### 2.13 Notifications, Settings & Audit Logs
-- `GET /notifications` — List user/role notifications + unread count (*All roles*).
-- `PATCH /notifications/{id}/read` — Mark notification read; `POST /notifications/read-all` (*All roles*).
+- `GET /notifications` — List recipient notifications (`is_read`, `event_type`, `include_archived`, `page`, `page_size`) (*Admin, Manager*).
+- `GET /notifications/unread-count` — Unread non-archived notification count (*Admin, Manager*).
+- `GET /notifications/{notification_id}` — Single notification details (*Admin, Manager*; recipient-scoped).
+- `POST /notifications/{notification_id}/read` — Mark single notification read (*Admin, Manager*).
+- `POST /notifications/read-all` — Mark all unread notifications read (*Admin, Manager*).
+- `POST /notifications/{notification_id}/archive` — Archive single notification (*Admin, Manager*).
+- `POST /notifications/reconcile` — Reconcile active products against thresholds (*Admin, Manager*).
 - `GET /settings` — View business settings (*All roles* for currency/invoice display; full config for *Admin*).
 - `PATCH /settings` — Update business profile & settings (*Admin only*).
 - `POST /settings/logo` — Upload business logo (*Admin only*).

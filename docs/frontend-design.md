@@ -24,12 +24,13 @@ StockWise is designed as a clean, modern, commercial-grade B2B SaaS interface pr
 | **Products** | `/products` | Admin, Manager, Staff |
 | **Categories** | `/categories` | Admin, Manager, Staff |
 | **Inventory** | `/inventory` | Admin, Manager, Staff |
+| **Planning** | `/inventory-planning` | Admin, Manager |
 | **Purchases** | `/purchases` | Admin, Manager |
 | **Sales** | `/sales` | Admin, Manager, Staff |
 | **Customers** | `/customers` | Admin, Manager, Staff |
 | **Suppliers** | `/suppliers` | Admin, Manager |
 | **Reports** | `/reports` | Admin, Manager |
-| **Notifications** | `/notifications` | Admin, Manager, Staff |
+| **Notifications** | `/notifications` | Admin, Manager |
 | **Employees** | `/employees` | Admin |
 | **Settings** | `/settings` | Admin |
 
@@ -67,4 +68,5 @@ StockWise is designed as a clean, modern, commercial-grade B2B SaaS interface pr
 ### 3.5 Backend Integration Notes
 - **Idempotency:** Checkout, payment recording, sale cancellation, returns, refunds, stock adjustments, and goods receiving send `Idempotency-Key` headers generated via `newIdempotencyKey()`.
 - **Customers & POS Selection:** `CustomersPage` (`/customers`) and `CustomerDetailPage` (`/customers/:customerId`) connect to `/api/v1/customers` CRUD, archival, and `/history` endpoints; `NewSalePage` (`/sales/new`) supports searching active customers with `Walk-in Customer` (`customer_id: null`) as the default.
+- **Supplier Finance & Returns:** `SuppliersPage` (`/suppliers`) displays `Outstanding Payable` and `Last Purchase`; `SupplierDetailPage` (`/suppliers/:supplierId`) provides Overview KPIs, Purchase History, Payments (record + reverse), Supplier Returns (complete + credit decision), and Financial Statement with date-filtered CSV & PDF exports; `PurchaseDetailPage` (`/purchases/:purchaseId`) displays `Purchase Financial Summary` and `Return to Supplier` workflow.
 - **CSRF Note:** Cookie-authenticated endpoints (`/api/v1/auth/refresh`, `/api/v1/auth/logout`) enforce `Origin`/`Referer` validation plus double-submit `stockwise_csrf_token` / `X-CSRF-Token`.

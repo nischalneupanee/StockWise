@@ -121,6 +121,9 @@ Core inventory catalog.
 | `selling_price` | `NUMERIC(14, 2)` | `NOT NULL`, `CHECK (>= 0)` | Current unit price |
 | `current_stock` | `INTEGER` | `NOT NULL DEFAULT 0`, `CHECK (>= 0)` | Guarded against negative stock |
 | `min_stock_threshold` | `INTEGER` | `NOT NULL DEFAULT 10`, `CHECK (>= 0)` | Low-stock trigger |
+| `preferred_supplier_id` | `UUID` | `FK -> suppliers.id`, `NULL`, `ON DELETE SET NULL` | Planning supplier |
+| `lead_time_days` | `INTEGER` | `NULL`, `CHECK (>= 0)` | Product lead time override |
+| `safety_stock` | `INTEGER` | `NULL`, `CHECK (>= 0)` | Product safety stock override |
 | `image_url` | `VARCHAR(500)` | `NULL` | |
 | `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'active'` | `active`, `archived` |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL` | |
@@ -168,6 +171,13 @@ Records each receiving event (supports partial receiving & prevents duplicate re
 - **`purchase_receipts`**: `id (PK)`, `purchase_id (FK -> purchases.id, RESTRICT)`, `received_by (FK -> users.id, RESTRICT)`, `idempotency_key (VARCHAR(64), UNIQUE)`, `notes (TEXT)`, `received_at (TIMESTAMPTZ)`.
 - **`purchase_receipt_items`**: `id (PK)`, `receipt_id (FK -> purchase_receipts.id, CASCADE)`, `purchase_item_id (FK -> purchase_items.id, RESTRICT)`, `product_id (FK -> products.id, RESTRICT)`, `quantity_received (INTEGER, CHECK > 0)`.
 
+### 2.12b `supplier_payments`, `supplier_payment_allocations`, `supplier_returns`, & `supplier_return_items`
+Operational supplier payable tracking and purchase return ledger (not a general ledger).
+- **`supplier_payments`**: `id (PK)`, `business_id (FK)`, `supplier_id (FK -> suppliers.id, RESTRICT)`, `payment_number (VARCHAR(40), UNIQUE(business_id, payment_number))`, `payment_date (DATE)`, `amount (NUMERIC(14,2), CHECK > 0)`, `currency_code (VARCHAR(10))`, `payment_method`, `reference_number`, `notes`, `status (POSTED | REVERSED)`, `created_by`, `reversed_by`, `reversed_at`, `reversal_reason`, `created_at`, `updated_at`.
+- **`supplier_payment_allocations`**: `id (PK)`, `business_id (FK)`, `payment_id (FK -> supplier_payments.id, CASCADE)`, `purchase_id (FK -> purchases.id, RESTRICT)`, `allocated_amount (NUMERIC(14,2), CHECK > 0)`. `UNIQUE(payment_id, purchase_id)`.
+- **`supplier_returns`**: `id (PK)`, `business_id (FK)`, `supplier_id (FK -> suppliers.id, RESTRICT)`, `purchase_id (FK -> purchases.id, RESTRICT)`, `return_number (VARCHAR(40), UNIQUE(business_id, return_number))`, `status (DRAFT | COMPLETED | CANCELLED)`, `credit_status (NOT_APPLICABLE | PENDING_CONFIRMATION | CONFIRMED | PARTIALLY_ACCEPTED | REJECTED)`, `return_date (DATE)`, `expected_credit_amount (NUMERIC(14,2))`, `accepted_credit_amount (NUMERIC(14,2))`, `credit_reason`, `notes`, lifecycle actor/timestamp fields.
+- **`supplier_return_items`**: `id (PK)`, `supplier_return_id (FK -> supplier_returns.id, CASCADE)`, `business_id (FK)`, `purchase_item_id (FK -> purchase_items.id, RESTRICT)`, `product_id (FK -> products.id, RESTRICT)`, `product_name_snapshot`, `sku_snapshot`, `quantity (INTEGER > 0)`, `unit_cost_snapshot (NUMERIC(14,2))`, `line_credit_amount (NUMERIC(14,2))`, `reason`. `UNIQUE(supplier_return_id, purchase_item_id)`.
+
 ### 2.13 `sales`, `sale_items`, & `payments`
 Customer sales, line items, and payment records.
 - **`sales`**: `id (PK)`, `business_id (FK)`, `customer_id (FK -> customers.id, RESTRICT)`, `sold_by (FK -> users.id, RESTRICT)`, `invoice_number (VARCHAR(40), UNIQUE, NOT NULL)`, `status (completed | cancelled | partially_returned | returned)`, `payment_status (paid | partial | unpaid | refunded)`, `subtotal (NUMERIC(14,2))`, `discount_amount (NUMERIC(14,2))`, `tax_rate (NUMERIC(5,2))`, `tax_amount (NUMERIC(14,2))`, `total_amount (NUMERIC(14,2))`, `paid_amount (NUMERIC(14,2))`, `notes (TEXT)`, `sold_at (TIMESTAMPTZ, Indexed)`, `created_at`, `updated_at`.
@@ -184,7 +194,9 @@ Traceable customer returns and refunds.
 - **`returns`**: `id (PK)`, `business_id (FK)`, `sale_id (FK -> sales.id, RESTRICT)`, `processed_by (FK -> users.id, RESTRICT)`, `return_number (VARCHAR(40), UNIQUE)`, `refund_amount (NUMERIC(14,2), CHECK >= 0)`, `refund_method (cash | card | bank_transfer | mobile_wallet | store_credit)`, `reason (TEXT)`, `created_at (TIMESTAMPTZ)`.
 - **`return_items`**: `id (PK)`, `return_id (FK -> returns.id, CASCADE)`, `sale_item_id (FK -> sale_items.id, RESTRICT)`, `product_id (FK -> products.id, RESTRICT)`, `quantity_returned (INTEGER, CHECK > 0)`, `condition (good | damaged | expired)`, `restock_eligible (BOOLEAN, NOT NULL)`, `refund_line_amount (NUMERIC(14,2))`.
 
-### 2.16 `notifications`, `audit_logs`, & `idempotency_keys`
-- **`notifications`**: `id (PK)`, `business_id (FK)`, `user_id (FK -> users.id, CASCADE, NULL)` *(NULL = broadcast to Admin/Manager)*, `type (low_stock | out_of_stock | purchase_received | system)`, `title (VARCHAR(150))`, `message (TEXT)`, `reference_type (VARCHAR(40), NULL)`, `reference_id (UUID, NULL)`, `is_read (BOOLEAN, DEFAULT FALSE, Indexed)`, `created_at (TIMESTAMPTZ)`.
+### 2.16 `notifications`, `notification_email_outbox`, `product_alert_states`, `audit_logs`, & `idempotency_keys`
+- **`notifications`**: `id (PK)`, `business_id (FK)`, `recipient_id (FK -> users.id, CASCADE, NOT NULL)`, `product_id (FK -> products.id, SET NULL, NULL)`, `event_type (LOW_STOCK | OUT_OF_STOCK | STOCK_RECOVERED | SYSTEM)`, `title (VARCHAR(200))`, `message (TEXT)`, `previous_stock (INTEGER, NULL)`, `new_stock (INTEGER, NULL)`, `threshold_snapshot (INTEGER, NULL)`, `dedupe_key (VARCHAR(255), NULL)` *(partial unique index `(recipient_id, dedupe_key)` where `dedupe_key IS NOT NULL`)*, `is_read (BOOLEAN, DEFAULT FALSE)`, `read_at (TIMESTAMPTZ, NULL)`, `archived_at (TIMESTAMPTZ, NULL)`, `email_status (NOT_REQUIRED | PENDING | SENT | FAILED)`, `email_sent_at (TIMESTAMPTZ, NULL)`, `email_error (TEXT, NULL)`, `created_at (TIMESTAMPTZ)`.
+- **`notification_email_outbox`**: `id (PK)`, `business_id (FK)`, `notification_id (FK -> notifications.id, CASCADE, UNIQUE)`, `status (PENDING | PROCESSING | SENT | FAILED)`, `attempts (INTEGER, DEFAULT 0)`, `max_attempts (INTEGER, DEFAULT 5)`, `next_attempt_at (TIMESTAMPTZ)`, `locked_at (TIMESTAMPTZ, NULL)`, `sent_at (TIMESTAMPTZ, NULL)`, `last_error (VARCHAR(255), NULL)`, `created_at`, `updated_at`. Indexed on `(status, next_attempt_at)`.
+- **`product_alert_states`**: `product_id (PK, FK -> products.id, CASCADE)`, `business_id (FK)`, `condition (NORMAL | LOW_STOCK | OUT_OF_STOCK)`, `last_threshold (INTEGER)`, `last_event_key (VARCHAR(120), NULL)`, `updated_at (TIMESTAMPTZ)`.
 - **`audit_logs`**: `id (PK)`, `business_id (FK)`, `actor_id (FK -> users.id, SET NULL, NULL)`, `action (VARCHAR(80), Indexed)`, `entity_type (VARCHAR(50), Indexed)`, `entity_id (UUID, NULL)`, `metadata_json (JSONB, NULL)`, `ip_address (VARCHAR(45), NULL)`, `created_at (TIMESTAMPTZ, Indexed)`.
 - **`idempotency_keys`**: `id (PK)`, `business_id (FK)`, `idempotency_key (VARCHAR(64), NOT NULL)`, `endpoint (VARCHAR(120), NOT NULL)`, `request_hash (VARCHAR(64), NOT NULL)`, `response_status (INTEGER, NOT NULL)`, `response_body (JSONB, NOT NULL)`, `created_at (TIMESTAMPTZ)`. `UNIQUE(business_id, endpoint, idempotency_key)`.
