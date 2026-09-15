@@ -8,7 +8,11 @@ import React, {
 import { useQueryClient } from "@tanstack/react-query";
 
 import { authApi } from "@/api/auth";
-import { registerAuthFailureHandler, setAccessToken } from "@/api/client";
+import {
+  refreshSessionSingleFlight,
+  registerAuthFailureHandler,
+  setAccessToken,
+} from "@/api/client";
 import type { UserProfile } from "@/types";
 import { type AppPermission, hasPermission } from "@/utils/permissions";
 
@@ -39,17 +43,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     registerAuthFailureHandler(clearSession);
 
     let active = true;
-    authApi
-      .refresh()
+    refreshSessionSingleFlight()
       .then((res) => {
         if (!active) return;
-        setAccessToken(res.access_token);
-        setUser(res.user);
-      })
-      .catch(() => {
-        if (!active) return;
-        setAccessToken(null);
-        setUser(null);
+        if (res) {
+          setAccessToken(res.access_token);
+          setUser(res.user);
+        } else {
+          setAccessToken(null);
+          setUser(null);
+        }
       })
       .finally(() => {
         if (active) setIsInitializing(false);

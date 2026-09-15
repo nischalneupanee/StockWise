@@ -6,7 +6,7 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 
 let accessTokenMemory: string | null = null;
-let refreshPromise: Promise<string | null> | null = null;
+let refreshSessionPromise: Promise<TokenResponse | null> | null = null;
 let onUnrecoverableAuthFailure: (() => void) | null = null;
 
 export function setAccessToken(token: string | null): void {
@@ -63,18 +63,17 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
-async function refreshAccessTokenSingleFlight(): Promise<string | null> {
-  if (!refreshPromise) {
-    refreshPromise = axios
+async function refreshSessionSingleFlight(): Promise<TokenResponse | null> {
+  if (!refreshSessionPromise) {
+    refreshSessionPromise = axios
       .post<TokenResponse>(
         `${API_BASE_URL}/auth/refresh`,
         {},
         { withCredentials: true },
       )
       .then((res) => {
-        const token = res.data.access_token;
-        setAccessToken(token);
-        return token;
+        setAccessToken(res.data.access_token);
+        return res.data;
       })
       .catch(() => {
         setAccessToken(null);
@@ -84,10 +83,15 @@ async function refreshAccessTokenSingleFlight(): Promise<string | null> {
         return null;
       })
       .finally(() => {
-        refreshPromise = null;
+        refreshSessionPromise = null;
       });
   }
-  return refreshPromise;
+  return refreshSessionPromise;
+}
+
+async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  const session = await refreshSessionSingleFlight();
+  return session?.access_token ?? null;
 }
 
 interface RetryableConfig extends InternalAxiosRequestConfig {
@@ -104,6 +108,7 @@ apiClient.interceptors.response.use(
       !originalRequest._retry &&
       !originalRequest.url?.includes("/auth/login") &&
       !originalRequest.url?.includes("/auth/refresh") &&
+      !originalRequest.url?.includes("/auth/logout") &&
       !originalRequest.url?.includes("/auth/register-business")
     ) {
       originalRequest._retry = true;
@@ -117,4 +122,4 @@ apiClient.interceptors.response.use(
   },
 );
 
-export { refreshAccessTokenSingleFlight };
+export { refreshAccessTokenSingleFlight, refreshSessionSingleFlight };

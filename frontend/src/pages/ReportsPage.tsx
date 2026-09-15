@@ -51,7 +51,7 @@ const TABS: Array<{ id: ReportTab; label: string; icon: typeof BarChart3 }> = [
 
 export function ReportsPage() {
   const { showSuccess, showError } = useToast();
-  const { currencySymbol } = useBusinessSettings();
+  const { currencyCode, currencySymbol } = useBusinessSettings();
 
   const [tab, setTab] = useState<ReportTab>("sales");
   const [preset, setPreset] = useState<DatePreset>("last_30_days");
@@ -241,7 +241,11 @@ export function ReportsPage() {
       )}
 
       {tab === "sales" && customReady && (
-        <SalesReportSection query={salesQuery} currencySymbol={currencySymbol} />
+        <SalesReportSection
+          query={salesQuery}
+          currencyCode={currencyCode}
+          currencySymbol={currencySymbol}
+        />
       )}
 
       {tab === "inventory" && customReady && (
@@ -251,6 +255,7 @@ export function ReportsPage() {
       {tab === "purchases" && customReady && (
         <PurchasesReportSection
           query={purchasesQuery}
+          currencyCode={currencyCode}
           currencySymbol={currencySymbol}
         />
       )}
@@ -268,9 +273,11 @@ export function ReportsPage() {
 
 function SalesReportSection({
   query,
+  currencyCode,
   currencySymbol,
 }: {
   query: ReturnType<typeof useQuery<Awaited<ReturnType<typeof reportsApi.sales>>>>;
+  currencyCode: string;
   currencySymbol: string;
 }) {
   if (query.isLoading) return <TableSkeleton rows={5} />;
@@ -303,23 +310,23 @@ function SalesReportSection({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Gross Sales"
-          value={formatCurrency(data.gross_sales, currencySymbol)}
+          value={formatCurrency(data.gross_sales, currencyCode, currencySymbol)}
           subtitle={`${data.transactions_count} completed orders`}
         />
         <StatCard
           title="Net Sales"
-          value={formatCurrency(data.net_sales, currencySymbol)}
-          subtitle={`Returns: ${formatCurrency(data.accepted_returns, currencySymbol)}`}
+          value={formatCurrency(data.net_sales, currencyCode, currencySymbol)}
+          subtitle={`Returns: ${formatCurrency(data.accepted_returns, currencyCode, currencySymbol)}`}
         />
         <StatCard
           title="Payments Collected"
-          value={formatCurrency(data.payments_collected, currencySymbol)}
-          subtitle={`Refunds: ${formatCurrency(data.refunds_recorded, currencySymbol)}`}
+          value={formatCurrency(data.payments_collected, currencyCode, currencySymbol)}
+          subtitle={`Refunds: ${formatCurrency(data.refunds_recorded, currencyCode, currencySymbol)}`}
         />
         <StatCard
           title="Outstanding Receivables"
-          value={formatCurrency(data.outstanding_receivables, currencySymbol)}
-          subtitle={`AOV: ${formatCurrency(data.average_order_value, currencySymbol)}`}
+          value={formatCurrency(data.outstanding_receivables, currencyCode, currencySymbol)}
+          subtitle={`AOV: ${formatCurrency(data.average_order_value, currencyCode, currencySymbol)}`}
         />
       </div>
 
@@ -341,7 +348,7 @@ function SalesReportSection({
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip
                     formatter={(val: number) =>
-                      formatCurrency(val, currencySymbol)
+                      formatCurrency(val, currencyCode, currencySymbol)
                     }
                   />
                   <Area
@@ -419,7 +426,7 @@ function InventoryReportSection({
     typeof useQuery<Awaited<ReturnType<typeof reportsApi.inventory>>>
   >;
 }) {
-  const { currencySymbol } = useBusinessSettings();
+  const { currencyCode, currencySymbol } = useBusinessSettings();
   if (query.isLoading) return <TableSkeleton rows={5} />;
   if (query.isError)
     return (
@@ -450,7 +457,7 @@ function InventoryReportSection({
         />
         <StatCard
           title="Cost Valuation"
-          value={formatCurrency(data.summary.inventory_valuation_cost, currencySymbol)}
+          value={formatCurrency(data.summary.inventory_valuation_cost, currencyCode, currencySymbol)}
           subtitle={`${data.zero_cost_stocked_products_count} zero-cost stocked items`}
         />
         <StatCard
@@ -490,11 +497,13 @@ function InventoryReportSection({
 
 function PurchasesReportSection({
   query,
+  currencyCode,
   currencySymbol,
 }: {
   query: ReturnType<
     typeof useQuery<Awaited<ReturnType<typeof reportsApi.purchases>>>
   >;
+  currencyCode: string;
   currencySymbol: string;
 }) {
   if (query.isLoading) return <TableSkeleton rows={5} />;
@@ -526,15 +535,15 @@ function PurchasesReportSection({
         />
         <StatCard
           title="Ordered Value"
-          value={formatCurrency(data.ordered_value, currencySymbol)}
+          value={formatCurrency(data.ordered_value, currencyCode, currencySymbol)}
         />
         <StatCard
           title="Received Value"
-          value={formatCurrency(data.received_value, currencySymbol)}
+          value={formatCurrency(data.received_value, currencyCode, currencySymbol)}
         />
         <StatCard
           title="Outstanding Value"
-          value={formatCurrency(data.outstanding_value, currencySymbol)}
+          value={formatCurrency(data.outstanding_value, currencyCode, currencySymbol)}
           subtitle={`${data.cancelled_count} cancelled`}
         />
       </div>
@@ -557,7 +566,7 @@ function PurchasesReportSection({
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip
                   formatter={(val: number) =>
-                    formatCurrency(val, currencySymbol)
+                    formatCurrency(val, currencyCode, currencySymbol)
                   }
                 />
                 <Bar dataKey="value" fill="#0f172a" radius={[4, 4, 0, 0]} />

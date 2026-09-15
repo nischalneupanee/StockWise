@@ -34,7 +34,7 @@ export function NewSalePage() {
   const [payNow, setPayNow] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [paidAmount, setPaidAmount] = useState("");
-  const [idemKey] = useState(() => newIdempotencyKey());
+  const [idemKey, setIdemKey] = useState(() => newIdempotencyKey());
 
   const productsQuery = useQuery({
     queryKey: ["products", "pos", search],
@@ -99,7 +99,7 @@ export function NewSalePage() {
       });
       const initialPayAmt = paidAmount.trim()
         ? paidAmount
-        : previewTotals.grandTotal.toFixed(2);
+        : draft.grand_total;
       return salesApi.complete(
         draft.id,
         payNow && Number(initialPayAmt) > 0
@@ -121,7 +121,10 @@ export function NewSalePage() {
       showSuccess(`Sale ${completed.invoice_number} completed.`);
       navigate(`/sales/${completed.id}`);
     },
-    onError: (err) => showError(extractErrorMessage(err)),
+    onError: (err) => {
+      setIdemKey(newIdempotencyKey());
+      showError(extractErrorMessage(err));
+    },
   });
 
   return (
