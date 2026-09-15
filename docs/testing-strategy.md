@@ -17,6 +17,12 @@
 - **Implemented & Verified (Phase 6 — 45 tests passing):**
   - Unit (`test_config.py`, `test_rbac.py`, `test_security.py`, `test_date_and_exports.py`): 16 tests.
   - Integration (`test_health_and_db.py`, `test_models_and_auth_deps.py`, `test_auth_flows.py`, `test_employees_settings_audit.py`, `test_categories_and_suppliers.py`, `test_products.py`, `test_inventory_and_concurrency.py`, `test_purchases_and_receiving.py`, `test_sales_payments_returns.py`, `test_dashboard_and_reports.py`): 29 tests covering dashboard KPIs, timezone date ranges, sales/inventory/purchases/products/customers reports, CSV formula-injection sanitization, PDF exports, and RBAC.
+- **Implemented & Verified (Phase 7 — Frontend Vitest Suite — 5 files, 7 tests passing):**
+  - `frontend/src/test/auth.test.tsx`: Login form validation/submission, unauthenticated redirect to `/login`, and RBAC `Access Denied` guard.
+  - `frontend/src/test/newSale.test.tsx`: POS cart addition, tax/total calculation, and atomic `createDraft` + `complete` checkout.
+  - `frontend/src/test/purchaseDetail.test.tsx`: Purchase detail loading and partial goods receipt submission.
+  - `frontend/src/test/inventory.test.tsx`: Inventory two-step stock adjustment review and submission.
+  - `frontend/src/test/reports.test.tsx`: Sales report KPI rendering and CSV export download trigger.
 
 ### 2.1 Authentication & RBAC
 - Initial business registration succeeds once and returns `409 Conflict` on subsequent attempts.

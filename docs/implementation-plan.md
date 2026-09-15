@@ -42,7 +42,7 @@ This phased roadmap guides the build-out of StockWise from foundation to product
 - **Exports:** Streaming UTF-8 CSV exports with spreadsheet formula-injection sanitization and ReportLab PDF exports (`?format=csv|pdf`) across all 5 report endpoints.
 - **Verification:** 45/45 unit & integration tests passing against `stockwise_test_db`, Ruff lint/format clean, and 11 dashboard/reports OpenAPI paths live. Note: Celery/SMTP notification dispatch and audit-log query endpoint remain deferred.
 
-## Phase 7: Frontend Application & End-to-End Integration
-- **Shell & Auth:** App layout, responsive sidebar/topbar, login, business setup wizard, token refresh interceptor, role-based route guards.
-- **Feature Modules:** Build all 12 sidebar modules using React Hook Form, Zod, TanStack Query, Recharts, and shadcn/ui.
-- **Polish & QA:** Loading/empty/error states, confirmation dialogs, responsive mobile views, end-to-end smoke testing, and screenshot capture.
+## Phase 7: Frontend Application & End-to-End Integration *(Completed)*
+- **Shell, Auth & Security:** Implemented React 18 + TypeScript + Vite + Tailwind CSS application in `frontend/` with `AuthProvider` (in-memory JWT access token, HttpOnly refresh cookie via `withCredentials: true`, single-flight `/auth/refresh` mutex), `ProtectedRoute` RBAC guards, and responsive `AppShell` navigation.
+- **Operational Modules:** Implemented Login, Business Registration, Forgot/Reset Password, Profile, Dashboard, Products, Categories, Suppliers, Inventory (overview + ledger + two-step stock adjustments), Purchases & Goods Receiving, Sales POS & Invoice/Payments/Returns/PDF, Reports & CSV/PDF Exports, Employees, Business Settings, and Customers (analytics via `GET /api/v1/reports/customers`; dedicated `/api/v1/customers` CRUD endpoints are not yet exposed on the backend).
+- **Verification:** `npm run build` (`tsc -b && vite build`) passes cleanly and 5 Vitest suites (7/7 tests) pass in `frontend/src/test/`.

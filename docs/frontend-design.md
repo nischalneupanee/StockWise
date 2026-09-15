@@ -63,3 +63,8 @@ StockWise is designed as a clean, modern, commercial-grade B2B SaaS interface pr
 - **Destructive Actions:** Always gated by `ConfirmDialog` (e.g., cancelling a sale/purchase, archiving a product, deactivating an employee).
 - **Feedback:** Toast notifications (`sonner` / shadcn toast) for every mutation success/failure.
 - **Responsiveness:** Mobile-first breakpoints (`sm`, `md`, `lg`, `xl`); tables scroll horizontally cleanly on small screens; sidebar collapses into a slide-over drawer.
+
+### 3.5 Backend Integration Notes
+- **Idempotency:** Checkout, payment recording, sale cancellation, returns, refunds, stock adjustments, and goods receiving send `Idempotency-Key` headers generated via `newIdempotencyKey()`.
+- **Customers Page:** Uses `GET /api/v1/reports/customers` for customer analytics and clearly discloses that dedicated `/api/v1/customers` CRUD endpoints are not yet exposed by the backend (sales default to Walk-in Customer via `customer_id: null`).
+- **CSRF Note:** Because `/api/v1/auth/refresh` uses an HttpOnly cookie (`stockwise_refresh_token`), backend `SameSite` + CORS settings govern cookie transport; no separate CSRF token endpoint is exposed.

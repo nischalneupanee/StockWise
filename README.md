@@ -77,6 +77,24 @@ docker compose exec backend ruff check app tests
 docker compose exec backend ruff format --check app tests
 ```
 
+## Frontend Setup & Development
+
+The React + TypeScript frontend lives in `frontend/`:
+
+```bash
+cd frontend
+cp .env.example .env   # set VITE_API_BASE_URL if backend is not on :8000
+npm install
+npm run dev            # http://localhost:5173
+```
+
+Run production type-check/build and Vitest component tests:
+```bash
+cd frontend
+npm run build
+npm test
+```
+
 ## Documentation
 
 All architecture, database, API, security, and implementation planning documents are located in `docs/`:
