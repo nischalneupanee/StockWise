@@ -191,6 +191,10 @@ async def test_sale_checkout_payments_invoice_pdf_and_returns(
     ret_data = ret_res.json()
     assert ret_data["return_number"].startswith("RET-2026-")
 
+    refunds_res = await client.get(f"/api/v1/sales/{draft['id']}/refunds", headers=headers)
+    assert refunds_res.status_code == 200
+    assert len(refunds_res.json()) == 1
+
     # Only restock_eligible=True (p1) increased stock (16 -> 18); p2 stays 3!
     assert (await client.get(f"/api/v1/products/{p1['id']}", headers=headers)).json()[
         "current_stock"

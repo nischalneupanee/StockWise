@@ -148,6 +148,8 @@ class RefundCreateRequest(BaseModel):
 
 
 class RefundResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     business_id: uuid.UUID
     sale_id: uuid.UUID
