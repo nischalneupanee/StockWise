@@ -82,6 +82,16 @@ docker compose exec backend ruff format --check app tests
 - Full business-scoped Customer CRUD (`/api/v1/customers`), search/filtering/sorting/pagination, archive/restore with `Walk-in Customer` protection, and historical purchase statistics & invoice history (`/api/v1/customers/{id}/history`).
 - Integrated into POS checkout (`/sales/new`) with active customer search and Walk-in Customer default fallback.
 
+## Development Demo Seeding
+
+Populate a rich, idempotent development dataset (employees, 6 categories, 5 suppliers, 20 products with low/out-of-stock/archived states, 9 named customers, 6 purchase orders with receipts, 24 sales across 45 days, returns, refunds, and ledger-verified inventory movements):
+
+```bash
+docker compose exec backend python -m app.db.seed_demo
+```
+
+> Strictly blocked outside `APP_ENV=development`. Safe to run multiple times without creating duplicates.
+
 ## Frontend Setup & Development
 
 The React + TypeScript frontend lives in `frontend/`:
