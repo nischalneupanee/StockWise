@@ -24,4 +24,10 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
     task_soft_time_limit=30,
     task_time_limit=60,
+    beat_schedule={
+        "recover-notification-email-outbox": {
+            "task": "stockwise.recover_email_outbox",
+            "schedule": 30.0,
+        },
+    },
 )

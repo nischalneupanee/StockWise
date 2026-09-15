@@ -84,6 +84,8 @@ services:
         "-A",
         "app.tasks.celery_app:celery_app",
         "worker",
+        "--beat",
+        "--schedule=/tmp/celerybeat-schedule",
         "--loglevel=info",
         "--concurrency=2",
       ]
