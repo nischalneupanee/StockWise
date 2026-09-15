@@ -271,8 +271,13 @@ async def test_concurrent_refresh_attempts(test_engine: AsyncEngine) -> None:
 
 @pytest.mark.asyncio
 async def test_change_password_and_password_reset(
-    client: AsyncClient, db_session: AsyncSession
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("SMTP_ENABLED", "false")
+    monkeypatch.setenv("CELERY_ENABLED", "false")
+    get_settings.cache_clear()
     await client.post("/api/v1/auth/register-business", json=REGISTER_PAYLOAD)
     login_res = await client.post(
         "/api/v1/auth/login",

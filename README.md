@@ -99,7 +99,11 @@ npm test
 
 - **CSRF Protection:** Cookie-authenticated endpoints (`POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) enforce `Origin`/`Referer` checks against `BACKEND_CORS_ORIGINS` plus a double-submit `stockwise_csrf_token` cookie / `X-CSRF-Token` header.
 - **Rate Limiting:** Redis-backed throttling protects `/auth/login`, `/auth/forgot-password`, and `/auth/reset-password` (configurable via `LOGIN_RATE_LIMIT_*` and `PASSWORD_RESET_RATE_LIMIT_*` in `.env`).
-- **SMTP Email Delivery:** Set `SMTP_ENABLED=true`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `FRONTEND_BASE_URL` in `.env` (never commit real credentials).
+- **SMTP Email Delivery & Celery Worker:**
+  - `docker compose up -d` starts `postgres`, `redis`, `backend`, and `celery-worker`.
+  - For local email testing with Mailpit, run `docker compose --profile dev-mail up -d` and set `CELERY_ENABLED=true`, `SMTP_ENABLED=true`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_USE_TLS=false` in `.env`. Inspect captured emails at `http://localhost:8025`.
+  - Diagnose worker task failures with `docker compose logs -f celery-worker` and `docker compose exec backend celery -A app.tasks.celery_app:celery_app inspect ping`.
+  - In production, omit `--profile dev-mail` and set real SMTP credentials in `.env` (never commit real credentials).
 - **Production Guards:** `APP_ENV=production` requires `APP_DEBUG=false`, a 32+ character non-placeholder `JWT_SECRET_KEY`, and non-wildcard `BACKEND_CORS_ORIGINS`; OpenAPI docs are disabled in production and `SecurityHeadersMiddleware` adds `HSTS`, `CSP`, `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`.
 
 ## Documentation

@@ -36,7 +36,9 @@
   2. **Double-submit CSRF token validation**: `/auth/login` and `/auth/refresh` set a readable `stockwise_csrf_token` cookie (`SameSite=Lax`, `Secure` in production), and Axios attaches `X-CSRF-Token` on `/auth/refresh` and `/auth/logout` requests.
 
 ### 1.6 Password Reset & SMTP Delivery
-- When `SMTP_ENABLED=true`, `send_password_reset_email` dispatches reset instructions via `app/services/email_service.py` (or Celery task `stockwise.send_email` when `CELERY_ENABLED=true`), suppresses `dev_reset_token`, and returns `503 EMAIL_DELIVERY_FAILED` if SMTP dispatch fails.
+- When `SMTP_ENABLED=true` and `CELERY_ENABLED=true`, `send_password_reset_email` enqueues `stockwise.send_email` (`app/tasks/notifications.py`) on Redis (`CELERY_BROKER_URL`) for execution by `celery-worker` with `acks_late=True` and exponential backoff retries (`max_retries=3`) on transient SMTP/network errors.
+- When `SMTP_ENABLED=true` and `CELERY_ENABLED=false`, email is dispatched directly via `asyncio.to_thread(send_email_sync, ...)`.
+- In both SMTP-enabled modes, `dev_reset_token` is suppressed (`null`), and broker/SMTP failures raise `503 EMAIL_DELIVERY_FAILED` without logging reset tokens or passwords.
 - When `SMTP_ENABLED=false` in `development`, `dev_reset_token` is returned for local testing; in `production`, `dev_reset_token` is always `null`.
 
 ---
