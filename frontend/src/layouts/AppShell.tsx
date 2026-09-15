@@ -97,7 +97,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Customers",
         to: "/customers",
         icon: Users,
-        permission: "reports:read",
+        permission: "customers:read",
       },
     ],
   },

@@ -548,6 +548,8 @@ async def complete_sale(
             code="EMPTY_SALE",
             status_code=400,
         )
+    if sale.customer_id is not None:
+        await _validate_customer(db, actor.business_id, sale.customer_id)
 
     settings_row = (
         await db.execute(

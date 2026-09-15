@@ -50,6 +50,11 @@ const SaleDetailPage = lazy(() =>
 const CustomersPage = lazy(() =>
   import("@/pages/CustomersPage").then((m) => ({ default: m.CustomersPage })),
 );
+const CustomerDetailPage = lazy(() =>
+  import("@/pages/CustomerDetailPage").then((m) => ({
+    default: m.CustomerDetailPage,
+  })),
+);
 const ReportsPage = lazy(() =>
   import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })),
 );
@@ -162,8 +167,12 @@ export function AppRoutes() {
                 <Route path="/sales/new" element={<NewSalePage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="reports:read" />}>
+              <Route element={<ProtectedRoute requiredPermission="customers:read" />}>
                 <Route path="/customers" element={<CustomersPage />} />
+                <Route path="/customers/:customerId" element={<CustomerDetailPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute requiredPermission="reports:read" />}>
                 <Route path="/reports" element={<ReportsPage />} />
               </Route>
 

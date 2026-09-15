@@ -6,6 +6,7 @@ import { Route, Routes } from "react-router-dom";
 import { NewSalePage } from "@/pages/NewSalePage";
 import { renderWithProviders } from "@/test/testUtils";
 import { productsApi } from "@/api/products";
+import { customersApi } from "@/api/customers";
 import { salesApi } from "@/api/sales";
 
 vi.mock("@/hooks/useBusinessSettings", () => ({
@@ -18,6 +19,12 @@ vi.mock("@/hooks/useBusinessSettings", () => ({
     lowStockThreshold: 5,
     settings: undefined,
   }),
+}));
+
+vi.mock("@/api/customers", () => ({
+  customersApi: {
+    list: vi.fn(),
+  },
 }));
 
 vi.mock("@/api/products", () => ({
@@ -36,6 +43,24 @@ vi.mock("@/api/sales", () => ({
 describe("NewSalePage POS workflow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(customersApi.list).mockResolvedValue({
+      items: [
+        {
+          id: "cust-1",
+          business_id: "b1",
+          name: "Ramesh Adhikari",
+          phone: "9801234567",
+          is_walk_in: false,
+          status: "active",
+          created_at: "2026-09-01T00:00:00Z",
+          updated_at: "2026-09-01T00:00:00Z",
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 25,
+      total_pages: 1,
+    });
     vi.mocked(productsApi.list).mockResolvedValue({
       items: [
         {

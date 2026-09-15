@@ -14,6 +14,9 @@ export type AppPermission =
   | "sales:read"
   | "sales:create"
   | "sales:cancel_return"
+  | "customers:read"
+  | "customers:create"
+  | "customers:write"
   | "reports:read"
   | "employees:manage"
   | "settings:read"
@@ -34,6 +37,9 @@ const ROLE_PERMISSION_MAP: Record<RoleName, Set<AppPermission>> = {
     "sales:read",
     "sales:create",
     "sales:cancel_return",
+    "customers:read",
+    "customers:create",
+    "customers:write",
     "reports:read",
     "employees:manage",
     "settings:read",
@@ -53,6 +59,9 @@ const ROLE_PERMISSION_MAP: Record<RoleName, Set<AppPermission>> = {
     "sales:read",
     "sales:create",
     "sales:cancel_return",
+    "customers:read",
+    "customers:create",
+    "customers:write",
     "reports:read",
     "settings:read",
   ]),
@@ -62,6 +71,8 @@ const ROLE_PERMISSION_MAP: Record<RoleName, Set<AppPermission>> = {
     "inventory:read",
     "sales:read",
     "sales:create",
+    "customers:read",
+    "customers:create",
     "settings:read",
   ]),
 };

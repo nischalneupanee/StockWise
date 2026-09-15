@@ -4,6 +4,7 @@ import { ArrowLeft, Minus, Plus, Search, ShoppingCart, Trash2 } from "lucide-rea
 import { Link, useNavigate } from "react-router-dom";
 
 import { extractErrorMessage, newIdempotencyKey } from "@/api/client";
+import { customersApi } from "@/api/customers";
 import { productsApi } from "@/api/products";
 import { salesApi } from "@/api/sales";
 import { CurrencyDisplay } from "@/components/shared/CurrencyDisplay";
@@ -28,6 +29,8 @@ export function NewSalePage() {
   const { defaultTaxRate } = useBusinessSettings();
 
   const [search, setSearch] = useState("");
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [discountAmount, setDiscountAmount] = useState("0.00");
   const [notes, setNotes] = useState("");
@@ -35,6 +38,16 @@ export function NewSalePage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [paidAmount, setPaidAmount] = useState("");
   const [idemKey, setIdemKey] = useState(() => newIdempotencyKey());
+
+  const customersQuery = useQuery({
+    queryKey: ["customers", "pos", customerSearch],
+    queryFn: () =>
+      customersApi.list({
+        page_size: 25,
+        status: "active",
+        search: customerSearch || undefined,
+      }),
+  });
 
   const productsQuery = useQuery({
     queryKey: ["products", "pos", search],
@@ -90,6 +103,7 @@ export function NewSalePage() {
   const checkoutMutation = useMutation({
     mutationFn: async () => {
       const draft = await salesApi.createDraft({
+        customer_id: selectedCustomerId || null,
         discount_amount: discountAmount || "0.00",
         notes: notes || undefined,
         items: cart.map((c) => ({
@@ -255,6 +269,32 @@ export function NewSalePage() {
                 ))}
               </div>
             )}
+
+            <div className="space-y-2 border-t pt-3">
+              <Label htmlFor="pos_customer_search">Customer</Label>
+              <Input
+                id="pos_customer_search"
+                placeholder="Search customer by name, phone, or email..."
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+              />
+              <Select
+                aria-label="Select customer"
+                value={selectedCustomerId}
+                onChange={(e) => setSelectedCustomerId(e.target.value)}
+              >
+                <option value="">Walk-in Customer (Default)</option>
+                {customersQuery.data?.items
+                  .filter((c) => !c.is_walk_in)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.phone ? ` · ${c.phone}` : ""}
+                      {c.email ? ` (${c.email})` : ""}
+                    </option>
+                  ))}
+              </Select>
+            </div>
 
             <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
               <div className="space-y-1">

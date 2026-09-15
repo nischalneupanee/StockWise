@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, Index, String, Text, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,12 +13,28 @@ class Customer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     __tablename__ = "customers"
     __table_args__ = (
+        CheckConstraint("status IN ('active', 'archived')", name="status_valid"),
         Index(
             "uq_customers_one_walk_in_per_business",
             "business_id",
             unique=True,
             postgresql_where=text("is_walk_in = true"),
         ),
+        Index(
+            "uq_customers_business_email_lower",
+            "business_id",
+            text("lower(email)"),
+            unique=True,
+            postgresql_where=text("email IS NOT NULL"),
+        ),
+        Index(
+            "uq_customers_business_phone",
+            "business_id",
+            "phone",
+            unique=True,
+            postgresql_where=text("phone IS NOT NULL"),
+        ),
+        Index("ix_customers_business_status", "business_id", "status"),
     )
 
     business_id: Mapped[uuid.UUID] = mapped_column(
@@ -37,3 +54,4 @@ class Customer(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default="active", default="active"
     )
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

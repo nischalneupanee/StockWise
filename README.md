@@ -77,6 +77,11 @@ docker compose exec backend ruff check app tests
 docker compose exec backend ruff format --check app tests
 ```
 
+## Customer Management
+
+- Full business-scoped Customer CRUD (`/api/v1/customers`), search/filtering/sorting/pagination, archive/restore with `Walk-in Customer` protection, and historical purchase statistics & invoice history (`/api/v1/customers/{id}/history`).
+- Integrated into POS checkout (`/sales/new`) with active customer search and Walk-in Customer default fallback.
+
 ## Frontend Setup & Development
 
 The React + TypeScript frontend lives in `frontend/`:

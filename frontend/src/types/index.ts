@@ -622,3 +622,49 @@ export interface CustomerReport {
     outstanding_balance: string;
   }>;
 }
+
+export interface Customer {
+  id: string;
+  business_id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  notes?: string | null;
+  is_walk_in: boolean;
+  status: EntityStatus;
+  created_at: string;
+  updated_at: string;
+  archived_at?: string | null;
+}
+
+export interface CustomerStatistics {
+  total_completed_sales: number;
+  gross_sales_total: string;
+  accepted_returns_total: string;
+  net_sales_total: string;
+  average_order_value: string;
+  payments_collected_total: string;
+  refunds_recorded_total: string;
+  outstanding_balance_total: string;
+  last_purchase_at?: string | null;
+}
+
+export interface CustomerPurchaseHistoryItem {
+  id: string;
+  invoice_number?: string | null;
+  status: SaleStatus;
+  payment_status: PaymentStatus;
+  grand_total: string;
+  amount_paid: string;
+  amount_refunded: string;
+  outstanding_balance: string;
+  completed_at?: string | null;
+  created_at: string;
+}
+
+export interface CustomerHistoryResponse {
+  customer: Customer;
+  statistics: CustomerStatistics;
+  recent_sales: PaginatedResponse<CustomerPurchaseHistoryItem>;
+}

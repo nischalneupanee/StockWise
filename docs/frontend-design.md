@@ -66,5 +66,5 @@ StockWise is designed as a clean, modern, commercial-grade B2B SaaS interface pr
 
 ### 3.5 Backend Integration Notes
 - **Idempotency:** Checkout, payment recording, sale cancellation, returns, refunds, stock adjustments, and goods receiving send `Idempotency-Key` headers generated via `newIdempotencyKey()`.
-- **Customers Page:** Uses `GET /api/v1/reports/customers` for customer analytics and clearly discloses that dedicated `/api/v1/customers` CRUD endpoints are not yet exposed by the backend (sales default to Walk-in Customer via `customer_id: null`).
-- **CSRF Note:** Because `/api/v1/auth/refresh` uses an HttpOnly cookie (`stockwise_refresh_token`), backend `SameSite` + CORS settings govern cookie transport; no separate CSRF token endpoint is exposed.
+- **Customers & POS Selection:** `CustomersPage` (`/customers`) and `CustomerDetailPage` (`/customers/:customerId`) connect to `/api/v1/customers` CRUD, archival, and `/history` endpoints; `NewSalePage` (`/sales/new`) supports searching active customers with `Walk-in Customer` (`customer_id: null`) as the default.
+- **CSRF Note:** Cookie-authenticated endpoints (`/api/v1/auth/refresh`, `/api/v1/auth/logout`) enforce `Origin`/`Referer` validation plus double-submit `stockwise_csrf_token` / `X-CSRF-Token`.

@@ -24,7 +24,9 @@
   - `frontend/src/test/inventory.test.tsx`: Inventory two-step stock adjustment review and submission.
   - `frontend/src/test/reports.test.tsx`: Sales report KPI rendering and CSV export download trigger.
   - `frontend/src/test/session.test.tsx`: Single-flight refresh deduplication and `X-CSRF-Token` cookie-to-header integration.
-- **Implemented & Verified (Security, Celery & Email Hardening — 54 Backend Tests, 8 Frontend Tests Passing):**
+- **Implemented & Verified (Customer Management — 56 Backend Tests, 10 Frontend Tests Passing):**
+  - `backend/tests/integration/test_customers.py`: Customer CRUD, normalized email/phone duplicate conflicts (`409`), search/pagination, `Walk-in Customer` archival/rename protection, cross-business isolation (`404`), archived customer rejection on new sales & draft completion, historical purchase statistics after returns/refunds, and Staff RBAC enforcement (`403`).
+  - `frontend/src/test/customers.test.tsx`: Customer directory rendering, create form submission, `CustomerDetailPage` financial stats rendering for Admin/Manager, and financial stats hiding for Staff.
   - `backend/tests/integration/test_security_hardening.py`: Security headers, CSRF validation (missing/mismatched token, invalid `Origin`/`Referer`, valid flow), Redis login & forgot-password rate limiting (`429`), SMTP password reset dispatch & failure (`503`), and production `Settings` validation.
   - `backend/tests/unit/test_celery_and_email.py`: Celery task registration (`stockwise.send_email`), `acks_late`/retry configuration, `CELERY_ENABLED=true` task dispatch, `503` on broker failure, and safe failure logging without leaking reset tokens.
 
