@@ -34,3 +34,7 @@ uploads/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Playwright E2E
+frontend/playwright-report/
+frontend/test-results/
