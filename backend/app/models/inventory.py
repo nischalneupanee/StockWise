@@ -37,6 +37,7 @@ class MovementType(StrEnum):
     SALE_RETURN = "SALE_RETURN"
     PURCHASE_REVERSAL = "PURCHASE_REVERSAL"
     SALE_REVERSAL = "SALE_REVERSAL"
+    SUPPLIER_RETURN = "SUPPLIER_RETURN"
 
 
 class InventoryMovement(UUIDPrimaryKeyMixin, Base):

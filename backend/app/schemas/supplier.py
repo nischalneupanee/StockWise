@@ -1,5 +1,6 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -46,3 +47,5 @@ class SupplierResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None = None
+    outstanding_payable: Decimal = Decimal("0.00")
+    last_purchase_date: date | None = None

@@ -17,7 +17,7 @@ class ProductCreateRequest(BaseModel):
     category_id: uuid.UUID | None = None
     purchase_price: Decimal = Field(..., ge=Decimal("0.00"))
     selling_price: Decimal = Field(..., ge=Decimal("0.00"))
-    min_stock_threshold: int = Field(default=10, ge=0, le=1_000_000)
+    min_stock_threshold: int | None = Field(default=None, ge=0, le=1_000_000)
     unit: str = Field(default="pcs", min_length=1, max_length=30)
     image_url: str | None = Field(default=None, max_length=500)
     opening_stock: int = Field(default=0, ge=0, le=10_000_000)

@@ -42,6 +42,14 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("selling_price >= 0", name="selling_price_non_negative"),
         CheckConstraint("current_stock >= 0", name="current_stock_non_negative"),
         CheckConstraint("min_stock_threshold >= 0", name="min_stock_threshold_non_negative"),
+        CheckConstraint(
+            "lead_time_days IS NULL OR lead_time_days >= 0",
+            name="lead_time_days_non_negative",
+        ),
+        CheckConstraint(
+            "safety_stock IS NULL OR safety_stock >= 0",
+            name="safety_stock_non_negative",
+        ),
     )
 
     business_id: Mapped[uuid.UUID] = mapped_column(
@@ -68,6 +76,14 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     min_stock_threshold: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="10", default=10
     )
+    preferred_supplier_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("suppliers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    lead_time_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    safety_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)
     unit: Mapped[str] = mapped_column(
         String(30), nullable=False, server_default="pcs", default="pcs"
     )

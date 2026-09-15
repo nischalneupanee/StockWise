@@ -4,10 +4,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.models.business import Business
 from app.models.user import User
 from app.schemas.settings import BusinessSettingsResponse, BusinessSettingsUpdateRequest
+from app.services import notification_service
 from app.services.audit_service import record_audit_event
 
 
@@ -111,7 +113,25 @@ async def update_business_settings(
         ip_address=ip_address,
         metadata={"updated_fields": updated_fields},
     )
+    pending_alert_emails: list[uuid.UUID] = []
+    if "default_low_stock_threshold" in updated_fields and not get_settings().CELERY_ENABLED:
+        _, _, pending_alert_emails = await notification_service.reconcile_business_stock_alerts(
+            db, actor.business_id
+        )
+
     await db.commit()
     await db.refresh(business)
     await db.refresh(settings_row)
+
+    if "default_low_stock_threshold" in updated_fields:
+        if get_settings().CELERY_ENABLED:
+            try:
+                from app.tasks.notifications import reconcile_business_alerts_task
+
+                reconcile_business_alerts_task.delay(str(actor.business_id))
+            except Exception:
+                pass
+        elif pending_alert_emails:
+            notification_service.enqueue_pending_emails(pending_alert_emails)
+
     return _to_settings_response(business, settings_row)

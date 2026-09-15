@@ -8,7 +8,10 @@ export type AppPermission =
   | "inventory:adjust"
   | "inventory:movements:read"
   | "inventory:valuation:read"
+  | "inventory_planning:read"
+  | "inventory_planning:manage"
   | "suppliers:manage"
+  | "supplier_finance:manage"
   | "purchases:read"
   | "purchases:manage"
   | "sales:read"
@@ -18,6 +21,8 @@ export type AppPermission =
   | "customers:create"
   | "customers:write"
   | "reports:read"
+  | "notifications:read"
+  | "notifications:write"
   | "employees:manage"
   | "settings:read"
   | "settings:write";
@@ -31,7 +36,10 @@ const ROLE_PERMISSION_MAP: Record<RoleName, Set<AppPermission>> = {
     "inventory:adjust",
     "inventory:movements:read",
     "inventory:valuation:read",
+    "inventory_planning:read",
+    "inventory_planning:manage",
     "suppliers:manage",
+    "supplier_finance:manage",
     "purchases:read",
     "purchases:manage",
     "sales:read",
@@ -41,6 +49,8 @@ const ROLE_PERMISSION_MAP: Record<RoleName, Set<AppPermission>> = {
     "customers:create",
     "customers:write",
     "reports:read",
+    "notifications:read",
+    "notifications:write",
     "employees:manage",
     "settings:read",
     "settings:write",
@@ -53,7 +63,10 @@ const ROLE_PERMISSION_MAP: Record<RoleName, Set<AppPermission>> = {
     "inventory:adjust",
     "inventory:movements:read",
     "inventory:valuation:read",
+    "inventory_planning:read",
+    "inventory_planning:manage",
     "suppliers:manage",
+    "supplier_finance:manage",
     "purchases:read",
     "purchases:manage",
     "sales:read",
@@ -63,6 +76,8 @@ const ROLE_PERMISSION_MAP: Record<RoleName, Set<AppPermission>> = {
     "customers:create",
     "customers:write",
     "reports:read",
+    "notifications:read",
+    "notifications:write",
     "settings:read",
   ]),
   staff: new Set<AppPermission>([

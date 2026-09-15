@@ -67,9 +67,21 @@ class BusinessSetting(UUIDPrimaryKeyMixin, Base):
         CheckConstraint("next_receipt_seq >= 1", name="next_receipt_seq_positive"),
         CheckConstraint("next_return_seq >= 1", name="next_return_seq_positive"),
         CheckConstraint(
+            "next_supplier_payment_seq >= 1",
+            name="next_supplier_payment_seq_positive",
+        ),
+        CheckConstraint(
+            "next_supplier_return_seq >= 1",
+            name="next_supplier_return_seq_positive",
+        ),
+        CheckConstraint(
             "default_low_stock_threshold >= 0",
             name="default_low_stock_threshold_non_negative",
         ),
+        CheckConstraint("default_lead_time_days >= 0", name="default_lead_time_non_negative"),
+        CheckConstraint("review_period_days >= 1", name="review_period_positive"),
+        CheckConstraint("safety_stock_days >= 0", name="safety_stock_days_non_negative"),
+        CheckConstraint("slow_moving_days >= 1", name="slow_moving_days_positive"),
     )
 
     business_id: Mapped[uuid.UUID] = mapped_column(
@@ -112,8 +124,26 @@ class BusinessSetting(UUIDPrimaryKeyMixin, Base):
     next_return_seq: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="1", default=1
     )
+    next_supplier_payment_seq: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="1", default=1
+    )
+    next_supplier_return_seq: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="1", default=1
+    )
     default_low_stock_threshold: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="10", default=10
+    )
+    default_lead_time_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="7", default=7
+    )
+    review_period_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="14", default=14
+    )
+    safety_stock_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="3", default=3
+    )
+    slow_moving_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default="30", default=30
     )
     invoice_footer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(

@@ -1,12 +1,22 @@
 import math
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
+from app.models.purchase import Purchase, PurchaseReceipt, PurchaseStatus
 from app.models.supplier import Supplier
+from app.models.supplier_finance import (
+    SupplierCreditStatus,
+    SupplierPayment,
+    SupplierPaymentAllocation,
+    SupplierPaymentStatus,
+    SupplierReturn,
+    SupplierReturnStatus,
+)
 from app.models.user import User
 from app.schemas.category import EntityStatus
 from app.schemas.common import PaginatedResponse
@@ -75,8 +85,99 @@ async def list_suppliers(
     rows = (await db.execute(stmt)).scalars().all()
     total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
 
+    supplier_ids = [s.id for s in rows]
+    received_map: dict[uuid.UUID, Decimal] = {}
+    credit_map: dict[uuid.UUID, Decimal] = {}
+    payment_map: dict[uuid.UUID, Decimal] = {}
+    last_po_map: dict[uuid.UUID, date | None] = {}
+
+    if supplier_ids:
+        rec_rows = (
+            await db.execute(
+                select(
+                    Purchase.supplier_id,
+                    func.coalesce(func.sum(PurchaseReceipt.total_received_value), 0),
+                )
+                .join(Purchase, Purchase.id == PurchaseReceipt.purchase_id)
+                .where(
+                    Purchase.business_id == business_id,
+                    Purchase.supplier_id.in_(supplier_ids),
+                )
+                .group_by(Purchase.supplier_id)
+            )
+        ).all()
+        received_map = {r[0]: Decimal(r[1]) for r in rec_rows}
+
+        cred_rows = (
+            await db.execute(
+                select(
+                    SupplierReturn.supplier_id,
+                    func.coalesce(func.sum(SupplierReturn.accepted_credit_amount), 0),
+                )
+                .where(
+                    SupplierReturn.business_id == business_id,
+                    SupplierReturn.supplier_id.in_(supplier_ids),
+                    SupplierReturn.status == str(SupplierReturnStatus.COMPLETED),
+                    SupplierReturn.credit_status.in_(
+                        [
+                            str(SupplierCreditStatus.CONFIRMED),
+                            str(SupplierCreditStatus.PARTIALLY_ACCEPTED),
+                        ]
+                    ),
+                )
+                .group_by(SupplierReturn.supplier_id)
+            )
+        ).all()
+        credit_map = {r[0]: Decimal(r[1]) for r in cred_rows}
+
+        pay_rows = (
+            await db.execute(
+                select(
+                    SupplierPayment.supplier_id,
+                    func.coalesce(func.sum(SupplierPaymentAllocation.allocated_amount), 0),
+                )
+                .join(
+                    SupplierPayment,
+                    SupplierPayment.id == SupplierPaymentAllocation.payment_id,
+                )
+                .where(
+                    SupplierPayment.business_id == business_id,
+                    SupplierPayment.supplier_id.in_(supplier_ids),
+                    SupplierPayment.status == str(SupplierPaymentStatus.POSTED),
+                )
+                .group_by(SupplierPayment.supplier_id)
+            )
+        ).all()
+        payment_map = {r[0]: Decimal(r[1]) for r in pay_rows}
+
+        po_rows = (
+            await db.execute(
+                select(Purchase.supplier_id, func.max(Purchase.order_date))
+                .where(
+                    Purchase.business_id == business_id,
+                    Purchase.supplier_id.in_(supplier_ids),
+                    Purchase.status != str(PurchaseStatus.CANCELLED),
+                )
+                .group_by(Purchase.supplier_id)
+            )
+        ).all()
+        last_po_map = {r[0]: r[1] for r in po_rows}
+
+    items: list[SupplierResponse] = []
+    for s in rows:
+        gross = received_map.get(s.id, Decimal("0.00"))
+        cred = credit_map.get(s.id, Decimal("0.00"))
+        paid = payment_map.get(s.id, Decimal("0.00"))
+        outstanding = max(Decimal("0.00"), gross - cred - paid).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        resp = SupplierResponse.model_validate(s)
+        resp.outstanding_payable = outstanding
+        resp.last_purchase_date = last_po_map.get(s.id)
+        items.append(resp)
+
     return PaginatedResponse[SupplierResponse](
-        items=[SupplierResponse.model_validate(s) for s in rows],
+        items=items,
         total=total,
         page=page,
         page_size=page_size,

@@ -22,7 +22,15 @@ class Permission(StrEnum):
     INVENTORY_ADJUST = "inventory:adjust"
     INVENTORY_MOVEMENTS_READ = "inventory:movements:read"
     INVENTORY_VALUATION_READ = "inventory:valuation:read"
+    INVENTORY_PLANNING_READ = "inventory_planning:read"
+    INVENTORY_PLANNING_MANAGE = "inventory_planning:manage"
     SUPPLIERS_MANAGE = "suppliers:manage"
+    SUPPLIER_PAYMENTS_READ = "supplier_payments:read"
+    SUPPLIER_PAYMENTS_CREATE = "supplier_payments:create"
+    SUPPLIER_PAYMENTS_REVERSE = "supplier_payments:reverse"
+    SUPPLIER_RETURNS_READ = "supplier_returns:read"
+    SUPPLIER_RETURNS_MANAGE = "supplier_returns:manage"
+    SUPPLIER_CREDITS_CONFIRM = "supplier_credits:confirm"
     PURCHASES_READ = "purchases:read"
     PURCHASES_CREATE = "purchases:create"
     PURCHASES_UPDATE = "purchases:update"
@@ -57,6 +65,8 @@ class Permission(StrEnum):
     REPORTS_PRODUCTS_READ = "reports:products:read"
     REPORTS_CUSTOMERS_READ = "reports:customers:read"
     REPORTS_EXPORT = "reports:export"
+    NOTIFICATIONS_READ = "notifications:read"
+    NOTIFICATIONS_WRITE = "notifications:write"
 
 
 ROLE_DESCRIPTIONS: dict[RoleName, str] = {
@@ -77,7 +87,15 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.INVENTORY_ADJUST,
             Permission.INVENTORY_MOVEMENTS_READ,
             Permission.INVENTORY_VALUATION_READ,
+            Permission.INVENTORY_PLANNING_READ,
+            Permission.INVENTORY_PLANNING_MANAGE,
             Permission.SUPPLIERS_MANAGE,
+            Permission.SUPPLIER_PAYMENTS_READ,
+            Permission.SUPPLIER_PAYMENTS_CREATE,
+            Permission.SUPPLIER_PAYMENTS_REVERSE,
+            Permission.SUPPLIER_RETURNS_READ,
+            Permission.SUPPLIER_RETURNS_MANAGE,
+            Permission.SUPPLIER_CREDITS_CONFIRM,
             Permission.PURCHASES_READ,
             Permission.PURCHASES_CREATE,
             Permission.PURCHASES_UPDATE,
@@ -112,6 +130,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.REPORTS_PRODUCTS_READ,
             Permission.REPORTS_CUSTOMERS_READ,
             Permission.REPORTS_EXPORT,
+            Permission.NOTIFICATIONS_READ,
+            Permission.NOTIFICATIONS_WRITE,
         }
     ),
     RoleName.STAFF: frozenset(

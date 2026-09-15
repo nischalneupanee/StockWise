@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ConflictError, NotFoundError, StockWiseError
+from app.models.business import BusinessSetting
 from app.models.category import Category
 from app.models.product import Product
 from app.models.user import User
@@ -20,7 +21,7 @@ from app.schemas.product import (
     ProductStatusUpdateRequest,
     ProductUpdateRequest,
 )
-from app.services import inventory_service
+from app.services import inventory_service, notification_service
 from app.services.audit_service import record_audit_event
 
 _PRODUCT_SORT_COLUMNS = {
@@ -185,6 +186,17 @@ async def create_product(
             db, actor.business_id, payload.category_id
         )
 
+    effective_threshold = payload.min_stock_threshold
+    if effective_threshold is None:
+        setting_threshold = (
+            await db.execute(
+                select(BusinessSetting.default_low_stock_threshold).where(
+                    BusinessSetting.business_id == actor.business_id
+                )
+            )
+        ).scalar_one_or_none()
+        effective_threshold = int(setting_threshold) if setting_threshold is not None else 10
+
     product = Product(
         business_id=actor.business_id,
         category_id=payload.category_id,
@@ -195,7 +207,7 @@ async def create_product(
         purchase_price=payload.purchase_price,
         selling_price=payload.selling_price,
         current_stock=0,
-        min_stock_threshold=payload.min_stock_threshold,
+        min_stock_threshold=effective_threshold,
         unit=payload.unit.strip(),
         image_url=payload.image_url,
         status=str(EntityStatus.ACTIVE),
@@ -290,6 +302,13 @@ async def update_product(
         ip_address=ip_address,
         metadata={"sku": product.sku},
     )
+    if payload.min_stock_threshold is not None:
+        await notification_service.queue_stock_transitions(
+            db,
+            business_id=actor.business_id,
+            transitions=[(product, product.current_stock, product.current_stock)],
+        )
+
     cat = product.category
     await db.commit()
     await db.refresh(product)

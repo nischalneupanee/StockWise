@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   BarChart3,
+  Bell,
   Boxes,
   Building2,
   ClipboardList,
@@ -13,6 +14,7 @@ import {
   PanelLeftOpen,
   Settings,
   ShoppingCart,
+  TrendingUp,
   Truck,
   UserCog,
   Users,
@@ -24,6 +26,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 import { cn } from "@/utils/cn";
 import type { AppPermission } from "@/utils/permissions";
+import { NotificationBell } from "@/components/shared/NotificationBell";
 
 interface NavItem {
   label: string;
@@ -71,6 +74,12 @@ const NAV_GROUPS: NavGroup[] = [
         permission: "inventory:read",
       },
       {
+        label: "Planning",
+        to: "/inventory-planning",
+        icon: TrendingUp,
+        permission: "inventory_planning:read",
+      },
+      {
         label: "Suppliers",
         to: "/suppliers",
         icon: Truck,
@@ -109,6 +118,12 @@ const NAV_GROUPS: NavGroup[] = [
         to: "/reports",
         icon: BarChart3,
         permission: "reports:read",
+      },
+      {
+        label: "Notifications",
+        to: "/notifications",
+        icon: Bell,
+        permission: "notifications:read",
       },
     ],
   },
@@ -279,6 +294,7 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell />
             <Link
               to="/profile"
               className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm hover:bg-slate-100"

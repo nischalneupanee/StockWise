@@ -25,6 +25,7 @@ from app.schemas.inventory import (
     StockAdjustmentRequest,
     StockAdjustmentResponse,
 )
+from app.services import notification_service
 from app.services.audit_service import record_audit_event
 
 
@@ -123,6 +124,11 @@ async def record_opening_stock(
             "new_quantity": new_qty,
             "movement_type": str(MovementType.OPENING_STOCK),
         },
+    )
+    await notification_service.queue_stock_transitions(
+        db,
+        business_id=actor.business_id,
+        transitions=[(product, previous_qty, new_qty)],
     )
     return movement
 
@@ -275,6 +281,11 @@ async def adjust_stock(
             )
         )
 
+    await notification_service.queue_stock_transitions(
+        db,
+        business_id=actor.business_id,
+        transitions=[(product, previous_qty, new_qty)],
+    )
     await db.commit()
     return response_obj
 
@@ -364,6 +375,13 @@ async def receive_purchase_items(
         movements.append(movement)
 
     await db.flush()
+    await notification_service.queue_stock_transitions(
+        db,
+        business_id=actor.business_id,
+        transitions=[
+            (products_by_id[m.product_id], m.previous_quantity, m.new_quantity) for m in movements
+        ],
+    )
     return movements
 
 
@@ -439,6 +457,7 @@ async def deduct_stock_for_sale(
                 },
             )
 
+    sale_transitions: list[tuple[Product, int, int]] = []
     for product_id, qty in sorted_items:
         product = products_by_id[product_id]
         prev_qty = product.current_stock
@@ -446,6 +465,7 @@ async def deduct_stock_for_sale(
         unit_cost = product.purchase_price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         product.current_stock = new_qty
         cost_snapshots[product.id] = unit_cost
+        sale_transitions.append((product, prev_qty, new_qty))
 
         db.add(
             InventoryMovement(
@@ -465,6 +485,11 @@ async def deduct_stock_for_sale(
         )
 
     await db.flush()
+    await notification_service.queue_stock_transitions(
+        db,
+        business_id=actor.business_id,
+        transitions=sale_transitions,
+    )
     return cost_snapshots
 
 
@@ -531,6 +556,13 @@ async def restore_stock_for_sale_reversal(
         movements.append(mov)
 
     await db.flush()
+    await notification_service.queue_stock_transitions(
+        db,
+        business_id=actor.business_id,
+        transitions=[
+            (products_by_id[m.product_id], m.previous_quantity, m.new_quantity) for m in movements
+        ],
+    )
     return movements
 
 
@@ -610,6 +642,13 @@ async def restock_returned_items(
         movements.append(mov)
 
     await db.flush()
+    await notification_service.queue_stock_transitions(
+        db,
+        business_id=actor.business_id,
+        transitions=[
+            (products_by_id[m.product_id], m.previous_quantity, m.new_quantity) for m in movements
+        ],
+    )
     return movements
 
 
@@ -805,3 +844,99 @@ async def reconcile_product_stock(
         ).scalar_one()
     )
     return product.current_stock, ledger_sum
+
+
+async def deduct_stock_for_supplier_return(
+    db: AsyncSession,
+    actor: User,
+    *,
+    supplier_return_id: uuid.UUID,
+    reason: str,
+    items: list[tuple[uuid.UUID, int, Decimal]],
+    idempotency_key: str | None = None,
+) -> list[InventoryMovement]:
+    """Atomically lock products in ascending ID order, verify stock, and log SUPPLIER_RETURN."""
+    if not items:
+        return []
+
+    sorted_items = sorted(items, key=lambda entry: entry[0])
+    product_ids = [entry[0] for entry in sorted_items]
+
+    locked_rows = (
+        (
+            await db.execute(
+                select(Product)
+                .where(
+                    Product.id.in_(product_ids),
+                    Product.business_id == actor.business_id,
+                )
+                .order_by(Product.id.asc())
+                .with_for_update()
+            )
+        )
+        .scalars()
+        .all()
+    )
+    products_by_id = {p.id: p for p in locked_rows}
+
+    for product_id, qty, _unit_cost in sorted_items:
+        product = products_by_id.get(product_id)
+        if product is None:
+            raise NotFoundError(
+                message=f"Product '{product_id}' not found.",
+                code="PRODUCT_NOT_FOUND",
+            )
+        if qty <= 0:
+            raise StockWiseError(
+                message="Supplier return quantity must be positive.",
+                code="INVALID_QUANTITY",
+                status_code=400,
+            )
+        if product.current_stock < qty:
+            raise ConflictError(
+                message=(
+                    f"Insufficient stock for SKU '{product.sku}' to return to supplier. "
+                    f"Available: {product.current_stock}, Requested: {qty}."
+                ),
+                code="INSUFFICIENT_STOCK",
+                details={
+                    "product_id": str(product.id),
+                    "sku": product.sku,
+                    "available": product.current_stock,
+                    "requested": qty,
+                },
+            )
+
+    movements: list[InventoryMovement] = []
+    transitions: list[tuple[Product, int, int]] = []
+    for product_id, qty, unit_cost in sorted_items:
+        product = products_by_id[product_id]
+        prev_qty = product.current_stock
+        new_qty = prev_qty - qty
+        product.current_stock = new_qty
+        transitions.append((product, prev_qty, new_qty))
+
+        movement = InventoryMovement(
+            business_id=actor.business_id,
+            product_id=product.id,
+            movement_type=str(MovementType.SUPPLIER_RETURN),
+            quantity_change=-qty,
+            previous_quantity=prev_qty,
+            new_quantity=new_qty,
+            unit_cost_snapshot=unit_cost.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+            reference_type="supplier_return",
+            reference_id=supplier_return_id,
+            reason=reason,
+            actor_id=actor.id,
+            idempotency_key=idempotency_key,
+        )
+        db.add(movement)
+        movements.append(movement)
+
+    await db.flush()
+    await notification_service.queue_stock_transitions(
+        db,
+        business_id=actor.business_id,
+        transitions=transitions,
+    )
+    return movements

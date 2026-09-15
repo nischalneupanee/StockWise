@@ -27,8 +27,18 @@ const CategoriesPage = lazy(() =>
 const SuppliersPage = lazy(() =>
   import("@/pages/SuppliersPage").then((m) => ({ default: m.SuppliersPage })),
 );
+const SupplierDetailPage = lazy(() =>
+  import("@/pages/SupplierDetailPage").then((m) => ({
+    default: m.SupplierDetailPage,
+  })),
+);
 const InventoryPage = lazy(() =>
   import("@/pages/InventoryPage").then((m) => ({ default: m.InventoryPage })),
+);
+const InventoryPlanningPage = lazy(() =>
+  import("@/pages/InventoryPlanningPage").then((m) => ({
+    default: m.InventoryPlanningPage,
+  })),
 );
 const PurchasesPage = lazy(() =>
   import("@/pages/PurchasesPage").then((m) => ({ default: m.PurchasesPage })),
@@ -57,6 +67,11 @@ const CustomerDetailPage = lazy(() =>
 );
 const ReportsPage = lazy(() =>
   import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })),
+);
+const NotificationsPage = lazy(() =>
+  import("@/pages/NotificationsPage").then((m) => ({
+    default: m.NotificationsPage,
+  })),
 );
 const EmployeesPage = lazy(() =>
   import("@/pages/EmployeesPage").then((m) => ({ default: m.EmployeesPage })),
@@ -149,8 +164,18 @@ export function AppRoutes() {
                 <Route path="/inventory" element={<InventoryPage />} />
               </Route>
 
+              <Route
+                element={<ProtectedRoute requiredPermission="inventory_planning:read" />}
+              >
+                <Route
+                  path="/inventory-planning"
+                  element={<InventoryPlanningPage />}
+                />
+              </Route>
+
               <Route element={<ProtectedRoute requiredPermission="suppliers:manage" />}>
                 <Route path="/suppliers" element={<SuppliersPage />} />
+                <Route path="/suppliers/:supplierId" element={<SupplierDetailPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="purchases:read" />}>
@@ -174,6 +199,10 @@ export function AppRoutes() {
 
               <Route element={<ProtectedRoute requiredPermission="reports:read" />}>
                 <Route path="/reports" element={<ReportsPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
+                <Route path="/notifications" element={<NotificationsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="employees:manage" />}>
