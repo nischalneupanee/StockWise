@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Edit2, History, Plus, Truck } from "lucide-react";
+import { Archive, Edit2, Eye, History, Plus, Truck } from "lucide-react";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
 import { z } from "zod";
 
 import { extractErrorMessage } from "@/api/client";
@@ -11,6 +12,7 @@ import { suppliersApi } from "@/api/suppliers";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CurrencyDisplay } from "@/components/shared/CurrencyDisplay";
 import { DataTable, type Column } from "@/components/shared/DataTable";
+import { DateDisplay } from "@/components/shared/DateDisplay";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { TableSkeleton } from "@/components/shared/LoadingSkeleton";
@@ -106,6 +108,22 @@ export function SuppliersPage() {
       ),
     },
     {
+      header: "Outstanding Payable",
+      className: "text-right",
+      accessor: (s) => (
+        <CurrencyDisplay amount={s.outstanding_payable ?? "0.00"} />
+      ),
+    },
+    {
+      header: "Last Purchase",
+      accessor: (s) =>
+        s.last_purchase_date ? (
+          <DateDisplay value={s.last_purchase_date} />
+        ) : (
+          "—"
+        ),
+    },
+    {
       header: "Status",
       accessor: (s) => <StatusBadge status={s.status} />,
     },
@@ -114,6 +132,16 @@ export function SuppliersPage() {
       className: "text-right",
       accessor: (s) => (
         <div className="flex justify-end gap-1">
+          <Link to={`/suppliers/${s.id}`}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={`View financials for ${s.name}`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
           <Button
             type="button"
             variant="ghost"

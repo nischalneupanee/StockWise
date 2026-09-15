@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle, PackageCheck, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle, PackageCheck, Undo2, XCircle } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
 import { extractErrorMessage, newIdempotencyKey } from "@/api/client";
 import { purchasesApi } from "@/api/purchases";
+import { supplierFinanceApi } from "@/api/supplierFinance";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { CurrencyDisplay } from "@/components/shared/CurrencyDisplay";
 import { DataTable } from "@/components/shared/DataTable";
@@ -25,6 +26,7 @@ export function PurchaseDetailPage() {
   const { purchaseId } = useParams<{ purchaseId: string }>();
   const { can } = useAuth();
   const canManage = can("purchases:manage");
+  const canManageFinance = can("supplier_finance:manage");
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
 
@@ -38,6 +40,13 @@ export function PurchaseDetailPage() {
   const [deliveryRef, setDeliveryRef] = useState("");
   const [receiveQtys, setReceiveQtys] = useState<Record<string, number>>({});
   const [receiveIdemKey, setReceiveIdemKey] = useState("");
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnDate, setReturnDate] = useState(
+    new Date().toISOString().slice(0, 10),
+  );
+  const [returnNotes, setReturnNotes] = useState("");
+  const [returnQtys, setReturnQtys] = useState<Record<string, number>>({});
+  const [returnIdemKey, setReturnIdemKey] = useState("");
 
   const poQuery = useQuery({
     queryKey: ["purchases", purchaseId],
@@ -49,6 +58,44 @@ export function PurchaseDetailPage() {
     queryKey: ["purchases", purchaseId, "receipts"],
     queryFn: () => purchasesApi.listReceipts(purchaseId!),
     enabled: Boolean(purchaseId),
+  });
+
+  const financialQuery = useQuery({
+    queryKey: ["purchases", purchaseId, "financial-summary"],
+    queryFn: () => supplierFinanceApi.getPurchaseSummary(purchaseId!),
+    enabled: Boolean(purchaseId) && canManageFinance,
+  });
+
+  const createReturnMutation = useMutation({
+    mutationFn: async (completeNow: boolean) => {
+      const items = Object.entries(returnQtys)
+        .filter(([, q]) => q > 0)
+        .map(([purchase_item_id, quantity]) => ({ purchase_item_id, quantity }));
+      const draft = await supplierFinanceApi.createReturnDraft({
+        purchase_id: purchaseId!,
+        return_date: returnDate,
+        notes: returnNotes || undefined,
+        items,
+      });
+      if (completeNow) {
+        return supplierFinanceApi.completeReturn(draft.id, returnIdemKey);
+      }
+      return draft;
+    },
+    onSuccess: (ret) => {
+      queryClient.invalidateQueries({ queryKey: ["purchases"] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["supplier-returns"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["inventory"] });
+      showSuccess(
+        ret.status === "COMPLETED"
+          ? `Supplier return ${ret.return_number} completed.`
+          : `Saved draft return ${ret.return_number}.`,
+      );
+      setReturnOpen(false);
+    },
+    onError: (err) => showError(extractErrorMessage(err)),
   });
 
   const orderMutation = useMutation({
@@ -145,6 +192,23 @@ export function PurchaseDetailPage() {
                     Receive Goods
                   </Button>
                 )}
+                {canManageFinance &&
+                  (po.status === "PARTIALLY_RECEIVED" || po.status === "RECEIVED") && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setReturnQtys({});
+                        setReturnNotes("");
+                        setReturnDate(new Date().toISOString().slice(0, 10));
+                        setReturnIdemKey(newIdempotencyKey());
+                        setReturnOpen(true);
+                      }}
+                    >
+                      <Undo2 className="h-4 w-4" />
+                      Return to Supplier
+                    </Button>
+                  )}
                 {(po.status === "DRAFT" ||
                   po.status === "ORDERED" ||
                   po.status === "PARTIALLY_RECEIVED") && (
@@ -201,6 +265,51 @@ export function PurchaseDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {financialQuery.data && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div className="flex items-center gap-3">
+              <CardTitle>Purchase Financial Summary</CardTitle>
+              <StatusBadge status={financialQuery.data.financial_status} />
+            </div>
+            <Link
+              to={`/suppliers/${po.supplier_id}`}
+              className="text-xs font-medium text-blue-600 hover:underline"
+            >
+              Supplier Ledger & Payments
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 sm:grid-cols-4">
+              <div>
+                <p className="text-xs text-muted-foreground">Received Value</p>
+                <p className="mt-1 text-base font-semibold">
+                  <CurrencyDisplay amount={financialQuery.data.received_purchase_value} />
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Accepted Credits</p>
+                <p className="mt-1 text-base font-semibold text-emerald-700">
+                  <CurrencyDisplay amount={financialQuery.data.accepted_supplier_credits} />
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Payments Allocated</p>
+                <p className="mt-1 text-base font-semibold">
+                  <CurrencyDisplay amount={financialQuery.data.payments_allocated} />
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Outstanding Payable</p>
+                <p className="mt-1 text-base font-bold text-amber-700">
+                  <CurrencyDisplay amount={financialQuery.data.outstanding_payable} />
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -418,6 +527,97 @@ export function PurchaseDetailPage() {
               onClick={() => cancelMutation.mutate()}
             >
               {cancelMutation.isPending ? "Cancelling..." : "Cancel Purchase"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={returnOpen}
+        onClose={() => setReturnOpen(false)}
+        title={`Return Goods — ${po.purchase_number}`}
+        description="Return received goods to supplier. Completing deducts inventory and creates a pending supplier credit."
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label>Return Date</Label>
+              <Input
+                type="date"
+                value={returnDate}
+                onChange={(e) => setReturnDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Notes</Label>
+              <Input
+                placeholder="Reason for supplier return"
+                value={returnNotes}
+                onChange={(e) => setReturnNotes(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="max-h-60 space-y-2 overflow-y-auto rounded-md border border-slate-200 p-2">
+            {(financialQuery.data?.items ?? []).map((item) => (
+              <div
+                key={item.purchase_item_id}
+                className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-b-0 last:pb-0 text-sm"
+              >
+                <div>
+                  <div className="font-medium">{item.product_name_snapshot}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {item.sku_snapshot} · Rec: {item.received_quantity} · Ret:{" "}
+                    {item.returned_quantity} · Returnable: {item.returnable_quantity} (Stock:{" "}
+                    {item.available_stock})
+                  </div>
+                </div>
+                <Input
+                  type="number"
+                  min={0}
+                  max={item.returnable_quantity}
+                  className="w-24 text-right"
+                  value={returnQtys[item.purchase_item_id] ?? 0}
+                  onChange={(e) =>
+                    setReturnQtys((prev) => ({
+                      ...prev,
+                      [item.purchase_item_id]: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReturnOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={
+                Object.values(returnQtys).every((q) => q <= 0) ||
+                createReturnMutation.isPending
+              }
+              onClick={() => createReturnMutation.mutate(false)}
+            >
+              Save Draft
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                Object.values(returnQtys).every((q) => q <= 0) ||
+                createReturnMutation.isPending
+              }
+              onClick={() => createReturnMutation.mutate(true)}
+            >
+              Complete Return
             </Button>
           </div>
         </div>

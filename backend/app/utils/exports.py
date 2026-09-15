@@ -1,6 +1,8 @@
 import csv
 from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from decimal import Decimal
+from html import escape
 from io import BytesIO, StringIO
 from typing import Any
 
@@ -101,6 +103,128 @@ def generate_report_pdf_response(
     )
     elements.append(table)
     doc.build(elements)
+
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def generate_supplier_statement_pdf_response(
+    *,
+    filename: str,
+    business_name: str,
+    business_contact: str | None,
+    supplier_name: str,
+    supplier_contact: str | None,
+    date_range_label: str,
+    currency_code: str,
+    opening_balance: str,
+    closing_balance: str,
+    rows: Sequence[Sequence[str]],
+) -> Response:
+    """Generate a landscape A4 supplier payable statement PDF with page numbers."""
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=12 * mm,
+        rightMargin=12 * mm,
+        topMargin=14 * mm,
+        bottomMargin=16 * mm,
+        title=f"Supplier Statement - {supplier_name}",
+    )
+    styles = getSampleStyleSheet()
+    generated_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+    elements: list[Any] = [
+        Paragraph(f"<b>{escape(business_name)}</b> — Supplier Payable Statement", styles["Title"]),
+    ]
+    if business_contact:
+        elements.append(Paragraph(escape(business_contact), styles["Normal"]))
+    elements.append(Spacer(1, 2 * mm))
+    elements.append(Paragraph(f"<b>Supplier:</b> {escape(supplier_name)}", styles["Normal"]))
+    if supplier_contact:
+        elements.append(Paragraph(escape(supplier_contact), styles["Normal"]))
+    elements.append(
+        Paragraph(
+            f"<b>Period:</b> {escape(date_range_label)} &nbsp;&nbsp;|&nbsp;&nbsp; "
+            f"<b>Currency:</b> {escape(currency_code)} &nbsp;&nbsp;|&nbsp;&nbsp; "
+            f"<b>Generated:</b> {generated_at}",
+            styles["Normal"],
+        )
+    )
+    elements.append(
+        Paragraph(
+            f"<b>Opening Balance:</b> {escape(currency_code)} {escape(opening_balance)} "
+            f"&nbsp;&nbsp;|&nbsp;&nbsp; "
+            f"<b>Closing Balance:</b> {escape(currency_code)} {escape(closing_balance)}",
+            styles["Normal"],
+        )
+    )
+    elements.append(Spacer(1, 4 * mm))
+
+    if not rows:
+        elements.append(
+            Paragraph(
+                "No statement transactions recorded for the selected period.",
+                styles["Italic"],
+            )
+        )
+    else:
+        headers = [
+            "Date",
+            "Reference",
+            "Type",
+            "Description",
+            f"Increase ({currency_code})",
+            f"Decrease ({currency_code})",
+            f"Running Balance ({currency_code})",
+        ]
+        table_data: list[list[Any]] = [headers]
+        for row in rows:
+            table_data.append([Paragraph(escape(str(c)), styles["Normal"]) for c in row])
+
+        col_widths = [24 * mm, 32 * mm, 34 * mm, 88 * mm, 31 * mm, 31 * mm, 33 * mm]
+        table = Table(table_data, colWidths=col_widths, repeatRows=1)
+        table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                    ("ALIGN", (4, 0), (-1, -1), "RIGHT"),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        elements.append(table)
+
+    elements.append(Spacer(1, 4 * mm))
+    elements.append(
+        Paragraph(
+            "<i>Operational supplier payable statement (not a statutory general ledger).</i>",
+            styles["Normal"],
+        )
+    )
+
+    def _draw_footer(canvas_obj: Any, doc_obj: Any) -> None:
+        canvas_obj.saveState()
+        canvas_obj.setFont("Helvetica", 8)
+        canvas_obj.setFillColor(colors.HexColor("#64748B"))
+        canvas_obj.drawRightString(
+            landscape(A4)[0] - 12 * mm,
+            8 * mm,
+            f"Page {doc_obj.page}",
+        )
+        canvas_obj.restoreState()
+
+    doc.build(elements, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
 
     return Response(
         content=buffer.getvalue(),
