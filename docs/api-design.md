@@ -109,15 +109,23 @@
 - `GET /customers/{id}` — Customer details + purchase history (*All roles*).
 - `PATCH /customers/{id}` — Update customer (*Admin, Manager*; Walk-in Customer protected).
 
-### 2.11 Sales & Returns (`/sales`, `/returns`)
-- `GET /sales` — List/filter sales by invoice number, customer, payment status, date range (*All roles*).
-- `POST /sales` — Create sale atomically with `Idempotency-Key` (*All roles*).
-- `GET /sales/{id}` — Full invoice details (*All roles*).
-- `GET /sales/{id}/invoice.pdf` — Download/stream printable PDF invoice (*All roles*).
-- `POST /sales/{id}/payments` — Record additional payment on `partial`/`unpaid` sale (*All roles*).
-- `POST /sales/{id}/cancel` — Cancel sale and reverse inventory (*Admin, Manager*).
-- `POST /returns` — Process full or partial return with `restock_eligible` per item (*Admin, Manager*).
-- `GET /returns` — List return records (*Admin, Manager*).
+### 2.11 Sales, Payments, Invoices, Returns & Refunds (`/sales`, `/returns`)
+- `GET /sales/summary` — Sales counts, gross/net sales, discounts, taxes, collected, receivables, refunded, and returned values (*Admin, Manager*).
+- `POST /sales` — Create `DRAFT` sale (*Admin, Manager, Staff*).
+- `GET /sales` — List/filter/sort/paginate sales (*Admin, Manager, Staff*).
+- `GET /sales/{sale_id}` — Sale details with items (*Admin, Manager, Staff*).
+- `PATCH /sales/{sale_id}` — Update `DRAFT` sale (*Admin, Manager, Staff*).
+- `POST /sales/{sale_id}/complete` — Atomic checkout, stock deduction, sequential invoice number, and optional initial payment (`Idempotency-Key` required; *Admin, Manager, Staff*).
+- `POST /sales/{sale_id}/cancel` — Cancel `COMPLETED` sale (with `SALE_REVERSAL` stock restoration and optional refund; `Idempotency-Key` required; *Admin, Manager*).
+- `POST /sales/{sale_id}/payments` — Record payment (`Idempotency-Key` required; *Admin, Manager, Staff*).
+- `GET /sales/{sale_id}/payments` — List payments for a sale (*Admin, Manager, Staff*).
+- `GET /sales/{sale_id}/invoice` — Retrieve historical invoice snapshot (*Admin, Manager, Staff*).
+- `GET /sales/{sale_id}/invoice/pdf` — Stream on-demand ReportLab PDF invoice (*Admin, Manager, Staff*).
+- `POST /sales/{sale_id}/returns` — Process full/partial return with per-item `restock_eligible` (`Idempotency-Key` required; *Admin, Manager*).
+- `GET /sales/{sale_id}/returns` — List returns for a sale (*Admin, Manager*).
+- `GET /returns/{return_id}` — Retrieve single return details (*Admin, Manager*).
+- `POST /sales/{sale_id}/refunds` — Record explicit refund (`Idempotency-Key` required; *Admin, Manager*).
+- `GET /sales/{sale_id}/refunds` — List refunds for a sale (*Admin, Manager*).
 
 ### 2.12 Reports (`/reports`) — *Admin, Manager*
 - `GET /reports/sales` — Daily, weekly, monthly, or custom range sales report.

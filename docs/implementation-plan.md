@@ -30,10 +30,11 @@ This phased roadmap guides the build-out of StockWise from foundation to product
 - **Cancellation Policy:** Cancelling `DRAFT`, `ORDERED`, or `PARTIALLY_RECEIVED` purchases prevents further receiving while preserving already-received stock in inventory.
 - **Migration & Verification:** Applied `e8a1dd253356_add_purchase_orders_and_purchase_.py`; 36/36 unit & integration tests passing against `stockwise_test_db`, Ruff clean, and 8 purchasing OpenAPI paths live.
 
-## Phase 5: Sales, Concurrency, Invoicing & Returns
-- **Sales Engine:** Transactional sale creation with `SELECT ... FOR UPDATE` row locking ordered by `product.id`, `Idempotency-Key` enforcement, sequential invoice numbers, and `unit_cost` snapshotting.
-- **Invoicing & Returns:** PDF invoice generation, sale cancellation, and return/refund workflow with per-item `restock_eligible` logic.
-- **Verification:** Concurrent sale tests (verifying zero overselling), idempotency tests, return quantity bounds, and PDF generation tests.
+## Phase 5: Sales, Concurrency, Invoicing & Returns *(Completed)*
+- **Sales Engine:** Implemented `Sale`, `SaleItem`, `Payment`, `SaleReturn`, `ReturnItem`, and `Refund` models (migration `b34cec13641d`) with `DRAFT -> COMPLETED -> PARTIALLY_RETURNED -> RETURNED` and `CANCELLED` lifecycle.
+- **Inventory & Concurrency:** Extended `InventoryService` with `deduct_stock_for_sale` (`SALE`), `restore_stock_for_sale_reversal` (`SALE_REVERSAL`), and `restock_returned_items` (`SALE_RETURN`), locking `Product` rows in ascending `product.id` order (`FOR UPDATE`) and enforcing `Idempotency-Key` on completion, payments, cancellation, returns, and refunds.
+- **Invoicing & PDF:** Sequential `{invoice_prefix}-{YYYY}-{seq:06d}` numbering via locked `BusinessSetting.next_invoice_seq` in business timezone, plus on-demand ReportLab PDF generation (`GET /sales/{id}/invoice/pdf`).
+- **Verification:** 39/39 unit & integration tests passing against `stockwise_test_db` (including concurrent checkouts), Ruff lint/format clean, and 11 sales/returns OpenAPI paths live.
 
 ## Phase 6: Dashboard, Reports, Notifications & Audit Logs
 - **Dashboard & Reports:** Database-backed KPI queries, date-range charts, CSV/PDF report exports, and audit log viewer (`Admin`).

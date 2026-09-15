@@ -14,9 +14,9 @@
 
 ## 2. Critical Test Scenarios (Mandatory Coverage)
 
-- **Implemented & Verified (Phase 4 — 36 tests passing):**
+- **Implemented & Verified (Phase 5 — 39 tests passing):**
   - Unit (`test_config.py`, `test_rbac.py`, `test_security.py`): 12 tests.
-  - Integration (`test_health_and_db.py`, `test_models_and_auth_deps.py`, `test_auth_flows.py`, `test_employees_settings_audit.py`, `test_categories_and_suppliers.py`, `test_products.py`, `test_inventory_and_concurrency.py`, `test_purchases_and_receiving.py`): 24 tests covering full/partial receiving, weighted-average cost, cancellation preservation of received stock, multi-item atomicity rollback, and concurrent receiving + idempotency.
+  - Integration (`test_health_and_db.py`, `test_models_and_auth_deps.py`, `test_auth_flows.py`, `test_employees_settings_audit.py`, `test_categories_and_suppliers.py`, `test_products.py`, `test_inventory_and_concurrency.py`, `test_purchases_and_receiving.py`, `test_sales_payments_returns.py`): 27 tests covering checkout, sequential invoice numbering, ReportLab PDF generation, payments, cancellation reversal, conditional return restocking, refunds, RBAC, and concurrent checkouts.
 
 ### 2.1 Authentication & RBAC
 - Initial business registration succeeds once and returns `409 Conflict` on subsequent attempts.
