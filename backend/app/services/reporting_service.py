@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import and_, case, func, literal, select
+from sqlalchemy import case, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.business import BusinessSetting
@@ -69,9 +69,7 @@ def _money(val: Decimal | int | float) -> Decimal:
 async def _get_business_timezone(db: AsyncSession, business_id: uuid.UUID) -> str:
     tz = (
         await db.execute(
-            select(BusinessSetting.timezone).where(
-                BusinessSetting.business_id == business_id
-            )
+            select(BusinessSetting.timezone).where(BusinessSetting.business_id == business_id)
         )
     ).scalar_one_or_none()
     return tz or "Asia/Kathmandu"
@@ -126,9 +124,7 @@ async def _sales_agg_for_window(
     returns_val = Decimal(
         (
             await db.execute(
-                select(
-                    func.coalesce(func.sum(SaleReturn.refund_amount), Decimal("0.00"))
-                ).where(
+                select(func.coalesce(func.sum(SaleReturn.refund_amount), Decimal("0.00"))).where(
                     SaleReturn.business_id == business_id,
                     SaleReturn.processed_at >= start_utc,
                     SaleReturn.processed_at <= end_utc,
@@ -231,9 +227,7 @@ async def get_dashboard_overview(
         (
             await db.execute(
                 select(
-                    func.coalesce(
-                        func.sum(PurchaseReceipt.total_received_value), Decimal("0.00")
-                    )
+                    func.coalesce(func.sum(PurchaseReceipt.total_received_value), Decimal("0.00"))
                 ).where(
                     PurchaseReceipt.business_id == business_id,
                     PurchaseReceipt.received_date >= period.start_date,
@@ -300,7 +294,7 @@ async def get_dashboard_overview(
             )
         ).scalar_one()
     )
-    # Returning customers: non-walk-in customers who purchased in this period and have >= 2 completed sales total
+    # Returning customers: non-walk-in customers in this period with >= 2 completed sales total
     ret_subq = (
         select(Sale.customer_id)
         .where(
@@ -861,10 +855,7 @@ async def get_inventory_report(
         .distinct()
         .subquery()
     )
-    moved_ids = {
-        r[0]
-        for r in (await db.execute(select(moved_in_period_subq.c.product_id))).all()
-    }
+    moved_ids = {r[0] for r in (await db.execute(select(moved_in_period_subq.c.product_id))).all()}
 
     products_list: list[InventoryReportProductItem] = []
     low_stock_list: list[InventoryReportProductItem] = []
@@ -921,7 +912,11 @@ async def get_purchase_report(
 
     po_rows = (
         await db.execute(
-            select(Purchase.status, func.count(Purchase.id), func.coalesce(func.sum(Purchase.grand_total), Decimal("0.00")))
+            select(
+                Purchase.status,
+                func.count(Purchase.id),
+                func.coalesce(func.sum(Purchase.grand_total), Decimal("0.00")),
+            )
             .where(
                 Purchase.business_id == business_id,
                 Purchase.order_date >= period.start_date,
@@ -948,9 +943,7 @@ async def get_purchase_report(
         (
             await db.execute(
                 select(
-                    func.coalesce(
-                        func.sum(PurchaseReceipt.total_received_value), Decimal("0.00")
-                    )
+                    func.coalesce(func.sum(PurchaseReceipt.total_received_value), Decimal("0.00"))
                 ).where(
                     PurchaseReceipt.business_id == business_id,
                     PurchaseReceipt.received_date >= period.start_date,
@@ -1016,9 +1009,7 @@ async def get_purchase_report(
         await db.execute(
             select(
                 Purchase.supplier_id,
-                func.coalesce(
-                    func.sum(PurchaseReceipt.total_received_value), Decimal("0.00")
-                ),
+                func.coalesce(func.sum(PurchaseReceipt.total_received_value), Decimal("0.00")),
             )
             .join(Purchase, PurchaseReceipt.purchase_id == Purchase.id)
             .where(

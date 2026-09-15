@@ -71,7 +71,10 @@ async def export_sales_report(
         return generate_report_pdf_response(
             filename=f"sales-report-{report.period.start_date}.pdf",
             title="StockWise Sales Report",
-            subtitle=f"Period: {report.period.start_date} to {report.period.end_date} ({report.period.timezone})",
+            subtitle=(
+                f"Period: {report.period.start_date} to {report.period.end_date} "
+                f"({report.period.timezone})"
+            ),
             headers=headers,
             rows=rows,
         )
